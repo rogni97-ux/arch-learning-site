@@ -60,7 +60,11 @@ line to `layers.json` plus a new `.md` article.
 - **Click:** the program changes the web address to e.g. `#/Envelope/Windows`.
 - **The address drives everything:** when the address changes, the program
   colours that part orange, makes all others almost transparent ("ghost"),
-  moves the camera to frame it, and loads the article. Because it is in the
+  moves the camera to frame it, and loads the article.
+- **Zoom to element:** clicking a part in 3D zooms smoothly to the element
+  you clicked (one window, one balcony). Choosing from the sidebar list shows
+  the whole layer instead. Closing the article zooms back out. You can tune
+  how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
   can link to each other (`[Windows](#/Envelope/Windows)`).
 

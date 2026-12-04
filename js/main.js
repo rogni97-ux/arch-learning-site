@@ -19,6 +19,8 @@ const COLORS = {
   selected:   0xff7a00,  // strong orange when a part is selected
 };
 const GHOST_OPACITY = 0.06;  // how visible the other parts stay when one is isolated
+const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
+const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
 
 // ---------- 2. Scene, camera, renderer ----------
 const container = document.getElementById('viewer');
@@ -50,6 +52,7 @@ const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roug
 
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
 let anim = null; // current camera animation
+let focusBox = null; // box of the element just clicked, to zoom to
 let hovered = null;   // layer key under the mouse
 let selected = null;  // layer key currently isolated
 const parts = {};           // "Envelope/Windows" -> { meshes: [], box }
@@ -124,14 +127,20 @@ frame(modelBox, false);
 
 // ---------- 4. Camera framing (isometric start view) ----------
 
-function frame(box, animate = true) {
+// margin: how much empty space to leave around the box (1.1 = tight fit,
+// bigger = more surroundings visible).
+function frame(box, animate = true, margin = 1.1) {
   const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3()).length();
+  // Never zoom in closer than MIN_FOCUS_SIZE metres, so tiny parts keep some context.
+  const size = Math.max(box.getSize(new THREE.Vector3()).length(), MIN_FOCUS_SIZE);
   const panelOpen = document.body.classList.contains('panel-open');
-  const zoom = Math.min(viewW(panelOpen), viewH()) / (size * 1.1);
+  const zoom = Math.min(viewW(panelOpen), viewH()) / (size * margin);
   // Keep the current viewing direction when animating, ISO at start.
   const dir = animate ? camera.position.clone().sub(controls.target).normalize() : ISO_DIR;
-  const to = { target: center, pos: center.clone().addScaledVector(dir, size * 2), zoom };
+  // The camera always stays well outside the building (distance based on the
+  // whole model), so nothing gets cut off when zoomed in on a small part.
+  const distance = modelBox.getSize(new THREE.Vector3()).length() * 2;
+  const to = { target: center, pos: center.clone().addScaledVector(dir, distance), zoom };
   if (!animate) return applyCam(to);
   anim = { from: { target: controls.target.clone(), pos: camera.position.clone(), zoom: camera.zoom }, to, t: 0 };
 }
@@ -173,18 +182,36 @@ let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => (downAt = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  const key = pick();
-  if (key) location.hash = '#/' + key;      // the URL drives selection (see route())
-  else if (selected) location.hash = '';   // click on empty space = deselect
+  const hit = pickHit();
+  const key = hit?.object.userData.key ?? null;
+  if (!key) { if (selected) location.hash = ''; return; } // click on empty space = deselect
+  // Zoom to the element that was clicked (e.g. one window), not the whole layer.
+  focusBox = elementBox(hit.object);
+  if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; } // same layer: just move the camera
+  else location.hash = '#/' + key;  // the URL drives selection (see route())
 });
 
-function pick() {
+// The clicked surface is often one face of a bigger element (a window is
+// frame + glass + sill). Its parent group usually holds the whole element,
+// so we frame that, unless the parent is the entire layer.
+function elementBox(mesh) {
+  const meshBox = new THREE.Box3().setFromObject(mesh);
+  const parent = mesh.parent;
+  if (!parent || parent.name || parent === model) return meshBox; // named groups are layers
+  const groupBox = new THREE.Box3().setFromObject(parent);
+  // Some groups hold a whole facade; if the group is nearly as big as the
+  // layer, use just the clicked surface instead.
+  const layerSize = parts[mesh.userData.key].box.getSize(new THREE.Vector3()).length();
+  return groupBox.getSize(new THREE.Vector3()).length() > layerSize * 0.4 ? meshBox : groupBox;
+}
+
+function pickHit() {
   raycaster.setFromCamera(mouse, camera);
   // When a part is isolated, only that part can be hovered/clicked.
   const targets = selected ? parts[selected].meshes : Object.values(parts).flatMap(p => p.meshes);
-  const hit = raycaster.intersectObjects(targets, false)[0];
-  return hit ? hit.object.userData.key : null;
+  return raycaster.intersectObjects(targets, false)[0] ?? null;
 }
+function pick() { return pickHit()?.object.userData.key ?? null; }
 
 // Re-colour every mesh based on the current hover/selection state.
 function paint() {
@@ -223,7 +250,10 @@ async function route() {
     document.body.classList.add('panel-open');
     await showArticle(config.layers[key].article, key, config);
     paint();
-    frame(parts[key].box);
+    // Clicked in 3D: zoom to that element. Chosen from the list: show the whole layer.
+    if (focusBox) frame(focusBox, true, FOCUS_MARGIN);
+    else frame(parts[key].box);
+    focusBox = null;
   } else if (config.categories[key]) {
     // Category overview article, whole building stays visible.
     selected = null;
