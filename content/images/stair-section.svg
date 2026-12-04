@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <!-- Stair section: riser, tread, going, pitch line. Drawn for this site, free to reuse (CC0). -->
+  <rect width="480" height="300" fill="#fff"/>
+  <path d="M40 260 H140 V220 H200 V180 H260 V140 H320 V100 H380 V60 H450 V280 H40 Z" fill="#d9dde2" stroke="#202122" stroke-width="2"/>
+  <line x1="140" y1="260" x2="380" y2="60" stroke="#ff7a00" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="290" y="95" fill="#ff7a00" transform="rotate(-40 290 95)">pitch line</text>
+  <!-- riser dimension -->
+  <line x1="215" y1="180" x2="215" y2="220" stroke="#3366cc" stroke-width="1.5"/>
+  <text x="222" y="205" fill="#3366cc">R (riser)</text>
+  <!-- tread dimension -->
+  <line x1="200" y1="170" x2="260" y2="170" stroke="#3366cc" stroke-width="1.5"/>
+  <text x="196" y="162" fill="#3366cc">G (going)</text>
+  <!-- handrail -->
+  <line x1="140" y1="170" x2="380" y2="-30" stroke="#54595d" stroke-width="3" transform="translate(0 40)"/>
+  <text x="60" y="200" fill="#54595d">handrail ≈ 90 cm</text>
+  <text x="40" y="292" fill="#202122">Rule of thumb (Blondel): 2R + G ≈ 60–65 cm</text>
+</svg>
