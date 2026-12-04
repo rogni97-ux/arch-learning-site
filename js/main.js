@@ -55,7 +55,8 @@ let selected = null;  // layer key currently isolated
 const parts = {};           // "Envelope/Windows" -> { meshes: [], box }
 let modelBox;               // bounding box of the whole building
 
-const gltf = await new GLTFLoader().loadAsync('model/building.glb');
+const MODEL_URL = 'model/building.glb'; // swap this file to change the building
+const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
 const model = gltf.scene;
 scene.add(model);
 
