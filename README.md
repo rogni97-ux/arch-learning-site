@@ -1,0 +1,40 @@
+# Building Anatomy — interactive learning site
+
+A small website for architecture students: orbit a 3D building, click a part
+(stairs, walls, windows…), and read a short Wikipedia-style article about it.
+
+- **Live site:** see the link in the pull request / GitHub Pages settings.
+- **New here?** Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+- **Map of categories and pages:** [docs/SYSTEM-MAP.md](docs/SYSTEM-MAP.md).
+
+## Editing text (no code needed)
+
+Articles live in [`content/articles/`](content/articles) as Markdown files.
+Open one on GitHub, click the pencil icon, edit, and "Commit changes".
+The site updates by itself about a minute later.
+
+## Running it on your own computer
+
+Browsers block 3D files opened straight from disk, so you need a tiny local server.
+In a terminal, inside this folder:
+
+```
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>.
+
+## Folder layout
+
+```
+index.html              the page skeleton
+css/style.css           colours, fonts, layout
+js/main.js              the 3D viewer (load model, hover, click, isolate)
+js/articles.js          loads a Markdown article into the side panel
+js/vendor/              third-party libraries (three.js, marked), MIT licence
+model/building.glb      the 3D model exported from your design software
+content/layers.json     links model layer names -> categories -> articles
+content/articles/*.md   the article texts
+content/images/*.svg    diagrams used in the articles (drawn for this site)
+docs/                   guides: how it works, system map
+```

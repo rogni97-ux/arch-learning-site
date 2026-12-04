@@ -1,0 +1,18 @@
+{
+  "_help": "This file connects the layer names in the 3D model to categories and articles. Keys under 'layers' are 'Category layer/Sub-layer' exactly as named in the model file. 'article' is the Markdown file name in content/articles (without .md).",
+
+  "categories": {
+    "Circulation":  { "label": "Circulation", "article": "circulation" },
+    "Construction": { "label": "Structure",   "article": "structure" },
+    "Envelope":     { "label": "Envelope",    "article": "envelope" }
+  },
+
+  "layers": {
+    "Circulation/Stairs":   { "label": "Stairs",           "article": "stairs" },
+    "Circulation/Floors":   { "label": "Floor slabs",      "article": "floor-slabs" },
+    "Circulation/Balcony":  { "label": "Balconies",        "article": "balconies" },
+    "Construction/Walls":   { "label": "Load-bearing walls", "article": "load-bearing-walls" },
+    "Envelope/Windows":     { "label": "Windows",          "article": "windows" },
+    "Envelope/Walls":       { "label": "Stone cladding",   "article": "stone-cladding" }
+  }
+}
