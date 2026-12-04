@@ -63,7 +63,9 @@ line to `layers.json` plus a new `.md` article.
   moves the camera to frame it, and loads the article.
 - **Zoom to element:** clicking a part in 3D zooms smoothly to the element
   you clicked (one window, one balcony). Choosing from the sidebar list shows
-  the whole layer instead. Closing the article zooms back out. You can tune
+  the whole layer instead. The clicked element stays bright orange and the
+  rest of its layer turns dark orange (`selectedDim` in `COLORS`). Closing
+  the article zooms back out. You can tune
   how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
   can link to each other (`[Windows](#/Envelope/Windows)`).

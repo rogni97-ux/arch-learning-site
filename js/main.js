@@ -17,6 +17,7 @@ const COLORS = {
   edges:      0x6b7078,  // outline lines drawn on the model
   hover:      0xff9a3c,  // light orange when the mouse is over a part
   selected:   0xff7a00,  // strong orange when a part is selected
+  selectedDim: 0x6e3300, // dark orange: rest of the layer when one element is clicked
 };
 const GHOST_OPACITY = 0.06;  // how visible the other parts stay when one is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
@@ -53,6 +54,7 @@ const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roug
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
 let anim = null; // current camera animation
 let focusBox = null; // box of the element just clicked, to zoom to
+let focused = null;  // Set of the clicked element's objects (shown bright orange)
 let hovered = null;   // layer key under the mouse
 let selected = null;  // layer key currently isolated
 const parts = {};           // "Envelope/Windows" -> { meshes: [], box }
@@ -186,23 +188,25 @@ renderer.domElement.addEventListener('pointerup', e => {
   const key = hit?.object.userData.key ?? null;
   if (!key) { if (selected) location.hash = ''; return; } // click on empty space = deselect
   // Zoom to the element that was clicked (e.g. one window), not the whole layer.
-  focusBox = elementBox(hit.object);
-  if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; } // same layer: just move the camera
+  const el = elementOf(hit.object);
+  focusBox = new THREE.Box3().setFromObject(el);
+  focused = new Set();
+  el.traverse(o => focused.add(o));
+  if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; paint(); } // same layer
   else location.hash = '#/' + key;  // the URL drives selection (see route())
 });
 
 // The clicked surface is often one face of a bigger element (a window is
 // frame + glass + sill). Its parent group usually holds the whole element,
 // so we frame that, unless the parent is the entire layer.
-function elementBox(mesh) {
-  const meshBox = new THREE.Box3().setFromObject(mesh);
+function elementOf(mesh) {
   const parent = mesh.parent;
-  if (!parent || parent.name || parent === model) return meshBox; // named groups are layers
-  const groupBox = new THREE.Box3().setFromObject(parent);
+  if (!parent || parent.name || parent === model) return mesh; // named groups are layers
   // Some groups hold a whole facade; if the group is nearly as big as the
   // layer, use just the clicked surface instead.
+  const groupSize = new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3()).length();
   const layerSize = parts[mesh.userData.key].box.getSize(new THREE.Vector3()).length();
-  return groupBox.getSize(new THREE.Vector3()).length() > layerSize * 0.4 ? meshBox : groupBox;
+  return groupSize > layerSize * 0.4 ? mesh : parent;
 }
 
 function pickHit() {
@@ -221,10 +225,12 @@ function paint() {
     const ghost = selected && !isSel;
     for (const m of [...p.meshes, ...p.lines]) {
       const mat = m.material;
+      // When one element was clicked, the rest of its layer turns dark orange.
+      const selColor = focused && !focused.has(m) ? COLORS.selectedDim : COLORS.selected;
       if (m.isLine) {
-        mat.color.setHex(isSel || isHover ? COLORS.selected : m.userData.baseColor);
+        mat.color.setHex(isSel ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
       } else {
-        mat.color.setHex(isSel ? COLORS.selected : m.userData.baseColor);
+        mat.color.setHex(isSel ? selColor : m.userData.baseColor);
         mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
         mat.emissiveIntensity = 0.35;
       }
@@ -252,17 +258,19 @@ async function route() {
     paint();
     // Clicked in 3D: zoom to that element. Chosen from the list: show the whole layer.
     if (focusBox) frame(focusBox, true, FOCUS_MARGIN);
-    else frame(parts[key].box);
+    else { focused = null; frame(parts[key].box); }
     focusBox = null;
   } else if (config.categories[key]) {
     // Category overview article, whole building stays visible.
     selected = null;
+    focused = null;
     document.body.classList.add('panel-open');
     await showArticle(config.categories[key].article, null, config);
     paint();
     frame(modelBox);
   } else {
     selected = null;
+    focused = null;
     document.body.classList.remove('panel-open');
     hideArticle();
     paint();
@@ -288,7 +296,10 @@ function buildSidebar() {
       const b = document.createElement('button');
       b.textContent = labelOf(key);
       b.dataset.key = key;
-      b.onclick = () => (location.hash = '#/' + key);
+      b.onclick = () => {
+        if (selected === key) { focused = null; paint(); frame(parts[key].box); } // already open: show whole layer
+        else location.hash = '#/' + key;
+      };
       b.onmouseenter = () => { hovered = key; paint(); };
       b.onmouseleave = () => { hovered = null; paint(); };
       group.appendChild(b);
