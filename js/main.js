@@ -56,7 +56,17 @@ const parts = {};           // "Envelope/Windows" -> { meshes: [], box }
 let modelBox;               // bounding box of the whole building
 
 const MODEL_URL = 'model/building.glb'; // swap this file to change the building
-const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
+const loadingEl = document.getElementById('loading');
+// If anything goes wrong while starting, say so on screen instead of hanging.
+window.addEventListener('error', e => (loadingEl.textContent = 'Could not start: ' + e.message));
+const gltf = await new GLTFLoader().loadAsync(MODEL_URL, p => {
+  // Show download progress (in MB) while the model loads.
+  loadingEl.textContent = `Loading model… ${(p.loaded / 1e6).toFixed(1)} MB` +
+    (p.total ? ` of ${(p.total / 1e6).toFixed(1)} MB` : '');
+}).catch(err => {
+  loadingEl.textContent = 'Could not load the 3D model: ' + err.message;
+  throw err;
+});
 const model = gltf.scene;
 scene.add(model);
 
