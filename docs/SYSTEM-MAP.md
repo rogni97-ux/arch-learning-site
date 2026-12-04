@@ -31,6 +31,8 @@ flowchart LR
   FLOORS -.-> STAIRS
 ```
 
+Every page is also reachable from the search box (titles, tags, text).
+
 Solid arrows = category → page. Dotted arrows = "See also" links inside articles.
 
 ## Pages

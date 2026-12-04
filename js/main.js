@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { showArticle, hideArticle } from './articles.js';
+import { initSearch } from './search.js';
 
 // ---------- 1. Look & feel: change these to restyle the model ----------
 const COLORS = {
@@ -124,6 +125,8 @@ for (const p of Object.values(parts)) {
 
 document.getElementById('loading').remove();
 buildSidebar();
+// Search box; hovering a result highlights that part in the model.
+initSearch(config, key => { hovered = parts[key] ? key : null; paint(); });
 resize();
 frame(modelBox, false);
 

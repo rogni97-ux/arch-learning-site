@@ -37,6 +37,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
   font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 4px; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
 
+/* ---------- Search ---------- */
+#search { width: 100%; margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3e44;
+  background: #15171a; color: var(--text); font: inherit; font-size: 14px; }
+#search:focus { outline: none; border-color: var(--accent); }
+#search-results { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow-y: auto; }
+#search-results li { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+#search-results li.active, #search-results li:hover { background: rgba(255, 122, 0, .15); }
+#search-results .where { font-size: 11px; color: var(--muted); }
+#search-results small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+#search-results .empty { color: var(--muted); cursor: default; }
+.searching #layer-list { display: none; }   /* results replace the list while typing */
+#sidebar { max-height: calc(100vh - 40px); overflow-y: auto; }
+
 /* ---------- Article panel (slides in from the right) ---------- */
 #panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-width); max-width: 100%;
   overflow-y: auto; background: #f8f9fa; color: #202122; padding: 28px 32px 60px;

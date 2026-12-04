@@ -13,7 +13,7 @@ const box = document.getElementById('article');
 //   tags: SI 1918, LEED
 //   ---
 // This function splits that header from the article text.
-function parseFrontMatter(text) {
+export function parseFrontMatter(text) {
   const m = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
   if (!m) return { meta: {}, body: text };
   const meta = {};

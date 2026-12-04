@@ -70,6 +70,14 @@ line to `layers.json` plus a new `.md` article.
   address, you can copy a link to a specific part and share it, and articles
   can link to each other (`[Windows](#/Envelope/Windows)`).
 
+## 4b. Search
+
+The search box (`js/search.js`) downloads every article once when the page
+opens and searches its title, tags and text. Every word you type must appear;
+title matches come first, then tags (e.g. "SI 2378"), then body text. Hovering
+a result highlights that part in the model; Enter or a click opens it. New
+articles are searchable automatically once they are listed in `layers.json`.
+
 ## 5. The camera ("isometric")
 
 The view uses an **orthographic camera**: parallel projection, no vanishing
