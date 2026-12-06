@@ -200,3 +200,35 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .tb-slider, #labels-toggle span, #colour-mode span { display: none; }
   #toolbar { left: 50% !important; }
 }
+
+/* ---------- Section cut bar (above the bottom bar when the cut is on) ---------- */
+#section-bar { position: fixed; bottom: calc(var(--gap) + 52px); transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: center; gap: 8px; padding: 6px; font-size: 12px;
+  background: rgba(30, 33, 37, .92); backdrop-filter: blur(6px); border-radius: 12px; }
+#section-bar[hidden] { display: none; }
+#section-bar button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0;
+  border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+#section-bar button:hover { background: rgba(255, 122, 0, .12); }
+#section-bar button.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
+#section-bar .icon { width: 16px; height: 16px; }
+#cut-pos { width: 160px; accent-color: var(--accent); }
+.section-on #legend { bottom: calc(var(--gap) + 100px); }
+
+/* ---------- Hebrew: right-to-left, everything mirrored ---------- */
+[dir=rtl] #rail { left: auto; right: var(--gap); }
+[dir=rtl] #rail:hover, [dir=rtl] #rail:focus-within { box-shadow: -6px 0 24px rgba(0, 0, 0, .35); }
+[dir=rtl] #rail button, [dir=rtl] .cat-items button { text-align: right; }
+[dir=rtl] .rail-title { padding: 10px 10px 2px 0; }
+[dir=rtl] #sidebar { left: auto; right: calc(var(--gap) * 1.6 + var(--rail-w)); }
+[dir=rtl] .cat-items { padding: 0 24px 8px 0; }
+[dir=rtl] .cat-toggle .icon { transform: scaleX(-1); }
+[dir=rtl] .cat.open .cat-toggle .icon { transform: rotate(90deg); }
+[dir=rtl] #panel { right: auto; left: 0; transform: translateX(-100%); box-shadow: 10px 0 30px rgba(0, 0, 0, .4); }
+[dir=rtl] .panel-open #panel { transform: none; }
+[dir=rtl] #close { right: auto; left: 14px; }
+[dir=rtl] #article th, [dir=rtl] #article td { text-align: right; }
+[dir=rtl] #article blockquote { border-left: 0; border-right: 3px solid var(--accent); }
+[dir=rtl] #article h1, [dir=rtl] #article h2 { font-family: "Frank Ruhl Libre", David, "Times New Roman", serif; }
+@media (max-width: 800px) {
+  [dir=rtl] #sidebar { right: calc(var(--gap) * 1.6 + var(--rail-w)); left: var(--gap); }
+}

@@ -99,8 +99,16 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
 
 ## 4a. View tools
 
-- **View bar** (bottom, centred under the model): Axo, Plan and four elevations
-  (Front, Right, Back, Left). They frame whatever is selected, or the whole model.
+- **View cube** (top corner of the model area, `js/viewcube.js`): click a face for
+  plan or an elevation, an edge or a corner for an axonometric view from that side.
+  The camera turns smoothly to the new direction and keeps the current framing.
+- **Section** (`js/section.js`): cuts the model like a drawing section. Choose a
+  plan cut, front–back or left–right, slide the cut through the model, and flip to
+  keep the other half. Cut surfaces are filled black and outlined in white.
+  When you pick a direction, the half nearer to you is removed, so the cut faces you.
+  The black fill only works on closed solids: a part modelled as a single sheet
+  (like glass, marked `"material": "glass"` in `models.json`) gets an outline but no
+  fill. If a solid shows stray black, it has a missing face in the 3D file.
 - **X-ray slider:** how visible the rest of the model stays when a part or group
   is isolated. Remembered between visits.
 - **Colour by system / discipline:** paints every part in its group's colour, with
@@ -117,7 +125,21 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
   left free between the panels.
 - Visitors whose system asks for reduced motion get instant camera moves.
 
-## 4b. Search
+## 4b. Hebrew and other languages
+
+The globe button in the rail switches between English and Hebrew (the choice is
+remembered; the page reloads). Hebrew turns the whole layout right-to-left.
+
+- **Interface text:** `js/i18n.js`, one list per language (`en`, `he`).
+- **Names of models, parts and groups:** `label_he` next to `label` in
+  `content/models.json` and `content/taxonomies.json`.
+- **Articles:** a Hebrew copy with the same file name in `content/articles/he/`.
+  If it is missing, the English article is shown with a short note.
+
+Adding another language means a new list in `i18n.js`, `label_<code>` fields and
+a `content/articles/<code>/` folder.
+
+## 4c. Search
 
 The search box (`js/search.js`) downloads every article once when the page
 opens and searches its title, tags and text. Every word you type must appear;

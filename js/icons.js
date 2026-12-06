@@ -19,6 +19,9 @@ const PATHS = {
   pointer:    '<path d="M6 3l12 7-5.5 1.5L10 17z"/><path d="M13 13l5 5"/>',
   palette:    '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 4 0 5-1 2-3 2-4a9 9 0 0 0-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   xray:       '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/>',
+  globe:      '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+  section:    '<path d="M4 15l8-4 8 4-8 4z"/><path d="M4 9l8-4 8 4" stroke-dasharray="2 2"/><path d="M2 12h20"/>',
+  flip:       '<path d="M7 4v16M17 4v16M7 8h10M14 5l3 3-3 3"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 };
 

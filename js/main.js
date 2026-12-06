@@ -11,6 +11,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { showArticle, hideArticle } from './articles.js';
 import { initSearch } from './search.js';
 import { icon } from './icons.js';
+import { createViewCube } from './viewcube.js';
+import { createSection } from './section.js';
+import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
+
+translatePage(); // interface text in the chosen language, right-to-left for Hebrew
 
 // ---------- 1. Look & feel: change these to restyle the model ----------
 const COLORS = {
@@ -34,11 +39,12 @@ scene.background = new THREE.Color(COLORS.background);
 
 // An orthographic camera gives the "isometric" look (no perspective).
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); // stencil: needed by the section cut fill
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
+camera.userData.target = controls.target; // the view cube reads where the camera looks
 controls.enableDamping = true;      // smooth, slightly "heavy" orbit
 controls.maxPolarAngle = Math.PI / 2; // don't go below the ground (exactly level is allowed, for elevations)
 
@@ -47,13 +53,15 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(1, 2, 1.5);
 scene.add(sun);
+// Section cut tool (see js/section.js); switched on from the bottom bar.
+const section = createSection(renderer, scene);
 
 // ---------- 3. Settings: which models exist, and how parts are grouped ----------
 // content/models.json   : every model, its layers, and each layer's systems/disciplines
 // content/taxonomies.json : the lists of systems, disciplines… (the "Browse by" options)
 const loadingEl = document.getElementById('loading');
 // If anything goes wrong while starting, say so on screen instead of hanging.
-window.addEventListener('error', e => (loadingEl.textContent = 'Could not start: ' + e.message));
+window.addEventListener('error', e => (loadingEl.textContent = tr('startError') + e.message));
 const [settings, TAX] = await Promise.all(
   ['content/models.json', 'content/taxonomies.json'].map(u => fetch(u).then(r => r.json())));
 const MODELS = settings.models;
@@ -94,10 +102,10 @@ async function loadModel(id) {
   loadingEl.style.display = '';
   const gltf = await gltfLoader.loadAsync(cfg.file, p => {
     // Show download progress (in MB) while the model loads.
-    loadingEl.textContent = `Loading ${cfg.label}… ${(p.loaded / 1e6).toFixed(1)} MB` +
+    loadingEl.textContent = `${tr('loading', L(cfg))} ${(p.loaded / 1e6).toFixed(1)} MB` +
       (p.total ? ` of ${(p.total / 1e6).toFixed(1)} MB` : '');
   }).catch(err => {
-    loadingEl.textContent = 'Could not load the 3D model: ' + err.message;
+    loadingEl.textContent = tr('loadError') + err.message;
     throw err;
   });
   loadingEl.style.display = 'none';
@@ -114,7 +122,10 @@ async function loadModel(id) {
     if (obj.isLine) { obj.visible = false; continue; }
     const key = findLayerKey(obj, cfg);
     obj.userData.key = key;
-    obj.material = (cfg.layers[key]?.material === 'glass' ? glassMaterial : baseMaterial).clone();
+    const isGlass = cfg.layers[key]?.material === 'glass';
+    obj.material = (isGlass ? glassMaterial : baseMaterial).clone();
+    // Glass panes are single sheets, not solids: the section tool must not fill them.
+    obj.userData.noCap = isGlass;
     // Push surfaces back a hair so the edge lines draw cleanly on top.
     obj.material.polygonOffset = true;
     obj.material.polygonOffsetFactor = 1;
@@ -163,6 +174,7 @@ async function setModel(id) {
   if (cur) scene.remove(cur.root);
   cur = m;
   scene.add(m.root);
+  section.setModel(m);
   selected = group = hovered = preview = focused = focusBox = null;
   buildSidebar();
   updateToolbar();
@@ -173,8 +185,8 @@ async function setModel(id) {
 // ---------- 5. Groups: which parts belong to a system / discipline ----------
 const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
 const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
-const termLabel = (tax, term) => TAX[tax]?.terms[term]?.label ?? term;
-function labelOf(key) { return cur.cfg.layers[key]?.label ?? key; }
+const termLabel = (tax, term) => L(TAX[tax]?.terms[term]) || term;
+function labelOf(key) { return L(cur.cfg.layers[key]) || key; }
 // Colour of a group: "color" in taxonomies.json, or the next colour of a
 // colour-blind-friendly palette (orange is kept for selection).
 function termColor(tax, term) {
@@ -228,14 +240,22 @@ function applyCam({ target, dir, dist, zoom }) {
 function freeArea(final = false) {
   const w = innerWidth;
   if (w <= 800) return { L: 0, R: w };
+  // The rail and list are on the left (on the right in Hebrew), the article
+  // on the other side.
   const side = document.getElementById('sidebar').getBoundingClientRect();
   const rail = document.getElementById('rail').getBoundingClientRect();
   const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
-  const L = side.width ? side.right : rail.left + railW;
   const panel = document.getElementById('panel');
-  const R = final ? (document.body.classList.contains('panel-open') ? w - panel.offsetWidth : w)
-                  : Math.min(w, panel.getBoundingClientRect().left);
-  return { L, R: Math.max(R, L + 100) };
+  const open = document.body.classList.contains('panel-open');
+  const pr = panel.getBoundingClientRect();
+  if (!rtl) {
+    const L = side.width ? side.right : rail.left + railW;
+    const R = final ? (open ? w - panel.offsetWidth : w) : Math.min(w, pr.left);
+    return { L, R: Math.max(R, L + 100) };
+  }
+  const R = side.width ? side.left : rail.right - railW;
+  const L = final ? (open ? panel.offsetWidth : 0) : Math.max(0, pr.right);
+  return { L: Math.min(L, R - 100), R };
 }
 // What the view buttons should frame: the selection, or the whole model.
 function currentBox() {
@@ -252,6 +272,15 @@ const tooltip = document.getElementById('tooltip');
 renderer.domElement.addEventListener('pointermove', e => {
   if (!cur) return;
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  // Over the view cube: show where a click would turn the camera.
+  if (viewCube.hover(e.clientX, e.clientY)) {
+    if (hovered) { hovered = null; paint(); }
+    renderer.domElement.style.cursor = 'pointer';
+    renderer.domElement.title = tr('cubeTip');
+    tooltip.hidden = true;
+    return;
+  }
+  renderer.domElement.title = '';
   const key = pick();
   if (key !== hovered) { hovered = key; paint(); }
   renderer.domElement.style.cursor = key ? 'pointer' : 'grab';
@@ -268,6 +297,7 @@ let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => (downAt = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener('pointerup', e => {
   if (!cur || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (viewCube.click(e.clientX, e.clientY)) return;
   const hit = pickHit();
   const key = hit?.object.userData.key ?? null;
   if (!key) { if (selected || group) location.hash = '#/' + cur.id; return; } // empty space = deselect
@@ -301,7 +331,8 @@ function pickHit() {
   // When a part or group is isolated, only those parts can be hovered/clicked.
   const sel = selectedKeys();
   const targets = Object.entries(cur.parts).filter(([k]) => !sel || sel.has(k)).flatMap(([, p]) => p.meshes);
-  return raycaster.intersectObjects(targets, false)[0] ?? null;
+  // Skip anything the section cut has hidden.
+  return raycaster.intersectObjects(targets, false).find(h => section.keeps(h.point)) ?? null;
 }
 function pick() { return pickHit()?.object.userData.key ?? null; }
 
@@ -337,6 +368,8 @@ function paint() {
     b.classList.toggle('active', b.dataset.key === selected));
   document.querySelectorAll('#layer-list .cat-title').forEach(a =>
     a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
+  // The section cut fills and outlines only the parts that are not ghosted.
+  section.setVisibleParts(k => !visible || visible.has(k));
   refreshLabels();
 }
 
@@ -396,8 +429,8 @@ async function route() {
     focusBox = null;
     await showArticle({
       file: layer.article,
-      title: layer.label,
-      crumb: `<a href="#/${cur.id}">${esc(cur.cfg.label)}</a> › ${esc(layer.label)}`,
+      title: L(layer),
+      crumb: `<a href="#/${cur.id}">${esc(L(cur.cfg))}</a> › ${esc(L(layer))}`,
       chips: chipsFor(key),
     });
     decorateLinks();
@@ -414,9 +447,9 @@ async function route() {
     const t = TAX[g.tax].terms[g.term];
     await showArticle({
       file: t.article,
-      title: t.label,
-      crumb: `<a href="#/${cur.id}">${esc(cur.cfg.label)}</a> › ${esc(TAX[g.tax].label)}`,
-      fallback: `Parts of the model that belong to **${t.label}**.`,
+      title: L(t),
+      crumb: `<a href="#/${cur.id}">${esc(L(cur.cfg))}</a> › ${esc(L(TAX[g.tax]))}`,
+      fallback: tr('groupIntro', L(t)),
       after: partList(group.keys),
     });
     decorateLinks();
@@ -438,7 +471,7 @@ function chipsFor(key) {
   const rows = TAX_IDS.map(tax => {
     const terms = termsOf(key, tax);
     if (!terms.length) return '';
-    return `<div class="chips"><span class="chips-label">${esc(TAX[tax].label)}</span>` +
+    return `<div class="chips"><span class="chips-label">${esc(L(TAX[tax]))}</span>` +
       terms.map(t => `<a class="chip" href="${groupHash(tax, t)}">${esc(termLabel(tax, t))}</a>`).join('') + '</div>';
   }).join('');
   return rows;
@@ -446,8 +479,8 @@ function chipsFor(key) {
 
 // The list of parts shown at the bottom of a group overview.
 function partList(keys) {
-  if (!keys.size) return `<p class="muted">No parts of this model belong here yet.</p>`;
-  return `<h2>In this model: ${esc(cur.cfg.label)}</h2><ul>` +
+  if (!keys.size) return `<p class="muted">${tr('noParts')}</p>`;
+  return `<h2>${esc(tr('inThisModel', L(cur.cfg)))}</h2><ul>` +
     [...keys].map(k => `<li><a href="${partHash(k)}">${esc(labelOf(k))}</a></li>`).join('') + '</ul>';
 }
 
@@ -487,13 +520,13 @@ const groupId = term => `${cur.id}|${browseBy}|${term}`;
 function buildSidebar() {
   // Rail: one icon per model, one per "Browse by" list.
   railButtons(document.getElementById('model-switch'),
-    Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label, iconName: m.icon,
-      note: [m.scale, m.placeholder && 'placeholder'].filter(Boolean).join(' · ') })),
+    Object.entries(MODELS).map(([id, m]) => ({ id, label: L(m), iconName: m.icon,
+      note: [lang === 'en' && m.scale, m.placeholder && tr('placeholder')].filter(Boolean).join(' · ') })),
     cur.id, id => (location.hash = '#/' + id));
   railButtons(document.getElementById('browse-by'),
-    TAX_IDS.map(t => ({ id: t, label: TAX[t].label, iconName: TAX[t].icon })), browseBy, setBrowseBy);
-  document.getElementById('side-title').textContent = cur.cfg.label;
-  document.getElementById('side-sub').textContent = `Grouped by ${TAX[browseBy].label.toLowerCase()} · hover a group to isolate it`;
+    TAX_IDS.map(x => ({ id: x, label: L(TAX[x]), iconName: TAX[x].icon })), browseBy, setBrowseBy);
+  document.getElementById('side-title').textContent = L(cur.cfg);
+  document.getElementById('side-sub').textContent = tr('groupedBy', L(TAX[browseBy]).toLowerCase());
 
   // The list: one folding group per term that has parts in this model.
   // A part with two systems appears under both groups.
@@ -501,10 +534,10 @@ function buildSidebar() {
   nav.innerHTML = '';
   const keys = Object.keys(cur.cfg.layers).filter(k => cur.parts[k]);
   const groups = Object.entries(TAX[browseBy].terms)
-    .map(([term, t]) => ({ term, label: t.label, keys: keys.filter(k => termsOf(k, browseBy).includes(term)) }))
+    .map(([term, x]) => ({ term, label: L(x), keys: keys.filter(k => termsOf(k, browseBy).includes(term)) }))
     .filter(g => g.keys.length);
   const rest = keys.filter(k => !termsOf(k, browseBy).length);
-  if (rest.length) groups.push({ term: '_rest', label: 'Not grouped yet', keys: rest });
+  if (rest.length) groups.push({ term: '_rest', label: tr('notGrouped'), keys: rest });
 
   for (const g of groups) {
     const div = document.createElement('div');
@@ -514,7 +547,7 @@ function buildSidebar() {
     const head = document.createElement('div');
     head.className = 'cat-head';
     // The arrow folds the group open/closed; the name opens the group overview.
-    head.innerHTML = `<button type="button" class="cat-toggle" aria-label="Show or hide ${esc(g.label)}">${icon('chevron')}</button>` +
+    head.innerHTML = `<button type="button" class="cat-toggle" aria-label="${esc(tr('showHide', g.label))}">${icon('chevron')}</button>` +
       (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
         : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
       `<span class="count">${g.keys.length}</span>`;
@@ -566,36 +599,32 @@ function revealSelection() {
 // While an article is open the list folds away to give the model room;
 // the list button brings it back ("pinned") until the article closes.
 const toggleList = document.getElementById('toggle-list');
-toggleList.innerHTML = `${icon('list')}<span class="lbl">Parts list</span>`;
-toggleList.title = 'Show or hide the parts list';
+toggleList.innerHTML = `${icon('list')}<span class="lbl">${tr('partsList')}</span>`;
+toggleList.title = tr('partsListTip');
 toggleList.onclick = () => {
   const b = document.body.classList;
   if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
 };
 const resetBtn = document.getElementById('reset');
-resetBtn.innerHTML = `${icon('home')}<span class="lbl">Reset view</span>`;
-resetBtn.title = 'Reset view';
+resetBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('reset')}</span>`;
+resetBtn.title = tr('reset');
+// Language switch: English <-> Hebrew (reloads the page, keeps the address).
+const langBtn = document.getElementById('lang');
+langBtn.innerHTML = `${icon('globe')}<span class="lbl">${tr('language')}</span>`;
+langBtn.title = tr('languageTip');
+langBtn.onclick = switchLanguage;
 
 // ---------- 10. View tools: presets, X-ray, colour by group, labels ----------
 // The bar at the bottom of the model area.
-const VIEWS = [   // label, direction to look FROM (x, y, z); y is up
-  ['Axo',   ISO_DIR],
-  ['Plan',  new THREE.Vector3(0, 1, 0.0001)],
-  ['Front', new THREE.Vector3(0, 0, 1)],
-  ['Right', new THREE.Vector3(1, 0, 0)],
-  ['Back',  new THREE.Vector3(0, 0, -1)],
-  ['Left',  new THREE.Vector3(-1, 0, 0)],
-];
 const toolbar = document.getElementById('toolbar');
-const viewsEl = document.getElementById('views');
-for (const [name, dir] of VIEWS) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = name;
-  b.title = name === 'Axo' ? 'Axonometric view' : name === 'Plan' ? 'Plan: view from above' : `${name} elevation`;
-  b.onclick = () => frame(currentBox(), true, 1.1, dir);
-  viewsEl.appendChild(b);
-}
+
+// View cube (top corner): click a face for a plan or elevation, an edge or a
+// corner for an angled view. See js/viewcube.js.
+const viewCube = createViewCube(renderer, camera, dir => {
+  if (!dir.x && !dir.z) dir.z = 0.0001; // straight down: keep "up" defined
+  frame(currentBox(), true, 1.1, dir);
+});
+viewCube.setLabels(tr('cube'));
 
 const xray = document.getElementById('xray');
 xray.value = Math.round(ghostOpacity * 100);
@@ -606,15 +635,40 @@ colourBtn.onclick = () => { colourMode = !colourMode; save('colourMode', colourM
 const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
 
+// Section cut: on/off, direction of the cut, position slider, flip.
+const sectionBtn = document.getElementById('section-toggle');
+const sectionBar = document.getElementById('section-bar');
+sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
+sectionBtn.onclick = () => { section.setOn(!section.on); updateToolbar(); paint(); scheduleLabels(); };
+const cutAxis = document.getElementById('cut-axis');
+for (const [axis, key] of [['y', 'cutPlan'], ['z', 'cutFront'], ['x', 'cutSide']]) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = tr(key);
+  b.dataset.axis = axis;
+  b.onclick = () => { section.setAxis(axis, camera.position); updateToolbar(); scheduleLabels(); };
+  cutAxis.appendChild(b);
+}
+const cutPos = document.getElementById('cut-pos');
+cutPos.oninput = () => { section.setPosition(cutPos.value / 1000); scheduleLabels(); };
+const cutFlip = document.getElementById('cut-flip');
+cutFlip.innerHTML = `${icon('flip')}<span>${tr('cutFlip')}</span>`;
+cutFlip.onclick = () => { section.flip(); scheduleLabels(); };
+
 // Button states, the colour legend, and colour dots next to the group titles.
 function updateToolbar() {
-  colourBtn.innerHTML = `${icon('palette')}<span>Colour by ${esc(TAX[browseBy].label.toLowerCase())}</span>`;
+  colourBtn.innerHTML = `${icon('palette')}<span>${esc(tr('colourBy', L(TAX[browseBy]).toLowerCase()))}</span>`;
   colourBtn.classList.toggle('on', colourMode);
   colourBtn.setAttribute('aria-pressed', colourMode);
-  labelsBtn.innerHTML = `${icon('tag')}<span>Labels</span>`;
+  labelsBtn.innerHTML = `${icon('tag')}<span>${tr('labels')}</span>`;
   labelsBtn.classList.toggle('on', labelsOn);
   labelsBtn.setAttribute('aria-pressed', labelsOn);
   document.body.classList.toggle('colour-mode', colourMode);
+  sectionBtn.classList.toggle('on', section.on);
+  sectionBtn.setAttribute('aria-pressed', section.on);
+  sectionBar.hidden = !section.on;
+  document.body.classList.toggle('section-on', section.on);
+  cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
   const legend = document.getElementById('legend');
   if (!colourMode || !cur) { legend.hidden = true; return; }
   const used = Object.keys(TAX[browseBy].terms).filter(t => Object.keys(cur.parts).some(k => termsOf(k, browseBy)[0] === t));
@@ -671,7 +725,7 @@ function placeLabels() {
       const sx = (ndc.x + 1) / 2 * innerWidth, sy = (1 - ndc.y) / 2 * innerHeight;
       if (sx < L + 20 || sx > R - 60 || sy < 20 || sy > innerHeight - 90) continue;
       raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
-      const hit = raycaster.intersectObjects(targets, false)[0];
+      const hit = raycaster.intersectObjects(targets, false).find(h => section.keeps(h.point));
       if (hit && hit.object.userData.key === key) point = hit.point.clone();
     }
     if (!point) continue;
@@ -733,11 +787,8 @@ articleEl.addEventListener('mouseout', e => {
 // ---------- 13. Welcome card (first visit only) ----------
 const welcome = document.getElementById('welcome');
 welcome.querySelector('.tips').innerHTML = [
-  ['rotate', 'Drag to rotate the model'],
-  ['zoom', 'Scroll or pinch to zoom'],
-  ['pointer', 'Click any part to read about it'],
-  ['layers', 'Hover a group in the list to isolate it'],
-].map(([i, t]) => `<li>${icon(i)}<span>${t}</span></li>`).join('');
+  ['rotate', 'tipRotate'], ['zoom', 'tipZoom'], ['pointer', 'tipClick'], ['layers', 'tipGroup'], ['cube', 'tipCube'],
+].map(([i, k]) => `<li>${icon(i)}<span>${tr(k)}</span></li>`).join('');
 function closeWelcome() { welcome.hidden = true; save('welcomed', true); }
 document.getElementById('welcome-ok').onclick = closeWelcome;
 renderer.domElement.addEventListener('pointerdown', () => !welcome.hidden && closeWelcome());
@@ -769,7 +820,7 @@ function updateFrustum() {
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
   camera.updateProjectionMatrix();
   // The view bar and legend sit centred under the model.
-  toolbar.style.left = document.getElementById('legend').style.left = `${(L + R) / 2}px`;
+  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = `${(L + R) / 2}px`;
 }
 window.addEventListener('resize', resize);
 resize();
@@ -791,6 +842,7 @@ renderer.setAnimationLoop(() => {
   }
   controls.update();
   renderer.render(scene, camera);
+  viewCube.render(rtl ? freeArea().L + 96 + 32 : freeArea().R); // top corner of the free area
   moveLabels();
 });
 
@@ -801,10 +853,10 @@ await route();
 // Hovering a result highlights that part, if it is in the model on screen.
 initSearch([
   ...Object.entries(MODELS).flatMap(([id, m]) => Object.entries(m.layers).map(([key, l]) => ({
-    hash: `${id}/${key}`, file: l.article, title: l.label, where: m.label,
+    hash: `${id}/${key}`, file: l.article, title: L(l), where: L(m),
   }))),
-  ...TAX_IDS.flatMap(tax => Object.entries(TAX[tax].terms).filter(([, t]) => t.article).map(([term, t]) => ({
-    hash: `${tax}/${term}`, file: t.article, title: t.label, where: TAX[tax].label,
+  ...TAX_IDS.flatMap(tax => Object.entries(TAX[tax].terms).filter(([, x]) => x.article).map(([term, x]) => ({
+    hash: `${tax}/${term}`, file: x.article, title: L(x), where: L(TAX[tax]),
   }))),
 ], hash => {
   const key = hash?.startsWith(cur.id + '/') ? hash.slice(cur.id.length + 1) : null;

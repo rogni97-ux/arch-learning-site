@@ -1,66 +1,66 @@
 {
-  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md.",
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md.",
 
   "default": "building",
 
   "models": {
     "building": {
-      "label": "Residential building",
+      "label": "Residential building", "label_he": "בניין מגורים",
       "icon": "building",
       "scale": "Building",
       "file": "model/building.glb",
       "layers": {
-        "Circulation/Stairs":  { "label": "Stairs",             "article": "stairs",
+        "Circulation/Stairs":  { "label": "Stairs", "label_he": "מדרגות",             "article": "stairs",
                                  "systems": ["Circulation"],               "disciplines": ["Architecture", "Fire-safety", "Structural-engineering"] },
-        "Circulation/Floors":  { "label": "Floor slabs",        "article": "floor-slabs",
+        "Circulation/Floors":  { "label": "Floor slabs", "label_he": "תקרות",        "article": "floor-slabs",
                                  "systems": ["Structure", "Circulation"],  "disciplines": ["Structural-engineering", "Building-physics"] },
-        "Circulation/Balcony": { "label": "Balconies",          "article": "balconies",
+        "Circulation/Balcony": { "label": "Balconies", "label_he": "מרפסות",          "article": "balconies",
                                  "systems": ["Circulation", "Envelope"],   "disciplines": ["Architecture", "Structural-engineering"] },
-        "Construction/Walls":  { "label": "Load-bearing walls", "article": "load-bearing-walls",
+        "Construction/Walls":  { "label": "Load-bearing walls", "label_he": "קירות נושאים", "article": "load-bearing-walls",
                                  "systems": ["Structure"],                 "disciplines": ["Structural-engineering"] },
-        "Envelope/Windows":    { "label": "Windows",            "article": "windows", "material": "glass",
+        "Envelope/Windows":    { "label": "Windows", "label_he": "חלונות",            "article": "windows", "material": "glass",
                                  "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] },
-        "Envelope/Walls":      { "label": "Stone cladding",     "article": "stone-cladding",
+        "Envelope/Walls":      { "label": "Stone cladding", "label_he": "חיפוי אבן",     "article": "stone-cladding",
                                  "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] }
       }
     },
 
     "city-block": {
-      "label": "City block",
+      "label": "City block", "label_he": "בלוק עירוני",
       "icon": "city",
       "scale": "District",
       "placeholder": true,
       "file": "model/city-block.glb",
       "layers": {
-        "Site/Ground":            { "label": "Ground",               "article": "ground",
+        "Site/Ground":            { "label": "Ground", "label_he": "קרקע",               "article": "ground",
                                     "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
-        "Infrastructure/Streets": { "label": "Streets",              "article": "streets",
+        "Infrastructure/Streets": { "label": "Streets", "label_he": "רחובות",              "article": "streets",
                                     "systems": ["Infrastructure", "Circulation"],  "disciplines": ["Transportation", "Urban-planning"] },
-        "Buildings/Residential":  { "label": "Residential buildings", "article": "residential-buildings",
+        "Buildings/Residential":  { "label": "Residential buildings", "label_he": "בנייני מגורים", "article": "residential-buildings",
                                     "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
-        "Buildings/Public":       { "label": "Public building",      "article": "public-buildings",
+        "Buildings/Public":       { "label": "Public building", "label_he": "מבנה ציבור",      "article": "public-buildings",
                                     "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
-        "Landscape/Park":         { "label": "Park",                 "article": "parks",
+        "Landscape/Park":         { "label": "Park", "label_he": "פארק",                 "article": "parks",
                                     "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
-        "Landscape/Trees":        { "label": "Trees",                "article": "street-trees",
+        "Landscape/Trees":        { "label": "Trees", "label_he": "עצים",                "article": "street-trees",
                                     "systems": ["Open-space"],                     "disciplines": ["Landscape"] }
       }
     },
 
     "detail-stair": {
-      "label": "Stair detail",
+      "label": "Stair detail", "label_he": "פרט מדרגות",
       "icon": "detail",
       "scale": "Detail",
       "placeholder": true,
       "file": "model/detail-stair.glb",
       "layers": {
-        "Stair/Steps":     { "label": "Steps and waist", "article": "stairs",
+        "Stair/Steps":     { "label": "Steps and waist", "label_he": "מדרגות ולוח נושא", "article": "stairs",
                              "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering", "Fire-safety"] },
-        "Stair/Landing":   { "label": "Landing",         "article": "stairs",
+        "Stair/Landing":   { "label": "Landing", "label_he": "משטח",         "article": "stairs",
                              "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering"] },
-        "Stair/Handrail":  { "label": "Handrail",        "article": "stairs",
+        "Stair/Handrail":  { "label": "Handrail", "label_he": "מאחז יד",        "article": "stairs",
                              "systems": ["Circulation"],              "disciplines": ["Architecture", "Fire-safety"] },
-        "Structure/Slabs": { "label": "Floor slabs",     "article": "floor-slabs",
+        "Structure/Slabs": { "label": "Floor slabs", "label_he": "תקרות",     "article": "floor-slabs",
                              "systems": ["Structure", "Circulation"], "disciplines": ["Structural-engineering", "Building-physics"] }
       }
     }

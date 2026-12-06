@@ -3,7 +3,8 @@
 //  Finds parts and articles by name, tag (e.g. "SI 2378") or any
 //  word in the article text.
 // =============================================================
-import { parseFrontMatter } from './articles.js';
+import { parseFrontMatter, loadArticle } from './articles.js';
+import { t } from './i18n.js';
 
 const input = document.getElementById('search');
 const list = document.getElementById('search-results');
@@ -16,7 +17,7 @@ let active = 0;   // which result the arrow keys point at
 // per group overview (see the end of main.js).
 export async function initSearch(entries, onPreview) {
   const files = {}; // the same article can belong to several parts: download it once
-  const read = f => (files[f] ??= fetch(`content/articles/${f}.md`).then(r => (r.ok ? r.text() : '')));
+  const read = f => (files[f] ??= loadArticle(f).then(a => a.text ?? ''));
   index = await Promise.all(entries.map(async e => {
     const { meta, body } = parseFrontMatter(await read(e.file));
     // Strip Markdown symbols so snippets read as plain text.
@@ -74,7 +75,7 @@ const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 function render() {
   document.body.classList.toggle('searching', !!input.value.trim());
   if (!input.value.trim()) { list.innerHTML = ''; return; }
-  if (!results.length) { list.innerHTML = '<li class="empty">No results</li>'; return; }
+  if (!results.length) { list.innerHTML = `<li class="empty">${t('noResults')}</li>`; return; }
   list.innerHTML = results.map((r, i) => `
     <li data-hash="${esc(r.hash)}" class="${i === active ? 'active' : ''}">
       <b>${esc(r.title)}</b> <span class="where">${esc(r.where)}</span>
