@@ -32,8 +32,10 @@ css/style.css           colours, fonts, layout
 js/main.js              the 3D viewer (load model, hover, click, isolate)
 js/articles.js          loads a Markdown article into the side panel
 js/vendor/              third-party libraries (three.js, marked), MIT licence
-model/building.glb      the 3D model exported from your design software
-content/layers.json     links model layer names -> categories -> articles
+model/*.glb             the 3D models (building + placeholder city block and stair detail)
+content/models.json     every model, its layers, their articles, systems and disciplines
+content/taxonomies.json the "Browse by" lists: systems, disciplines
+tools/                  script that makes the placeholder models
 content/articles/*.md   the article texts
 content/images/*.svg    diagrams used in the articles (drawn for this site)
 docs/                   guides: how it works, system map

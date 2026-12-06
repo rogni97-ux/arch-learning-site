@@ -31,6 +31,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
   color: var(--text); padding: 5px 8px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
 #sidebar button:hover { background: rgba(255, 122, 0, .12); }
 #sidebar button.active { background: var(--accent); color: #111; }
+/* Model switcher and "Browse by": rows of small toggle buttons */
+.seg-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 4px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+#sidebar .seg button { display: inline-block; width: auto; flex: 1 1 auto; text-align: center; font-size: 12px;
+  padding: 4px 8px; border: 1px solid #3a3e44; }
+#sidebar .seg button.on { background: var(--accent); border-color: var(--accent); color: #111; }
+/* Group titles: hover isolates the group in the model, click opens its overview */
+.cat-title.active { color: var(--accent); }
+
 #reset { margin-top: 6px; color: var(--muted) !important; font-size: 12px !important; }
 
 #tooltip { position: fixed; pointer-events: none; background: var(--accent); color: #111;
@@ -77,6 +86,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
 .tags { margin: 6px 0 10px; }
 .tag { display: inline-block; font-size: 11px; padding: 2px 8px; margin: 0 4px 4px 0;
   border-radius: 10px; background: #202122; color: #fff; }
+.chips { margin: 2px 0 4px; font-size: 12px; }
+.chips-label { color: #54595d; margin-right: 6px; }
+.chip { display: inline-block; padding: 1px 8px; margin: 0 4px 4px 0; border-radius: 10px;
+  border: 1px solid var(--accent); color: #a55800 !important; text-decoration: none; }
+.chip:hover { background: #fff3e6; }
+.muted { color: #54595d; }
 .draft { font-size: 12px; color: #a55800; margin-bottom: 6px; }
 
 /* Images with a caption become "figures" floated right, like Wikipedia thumbnails */

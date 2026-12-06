@@ -24,16 +24,17 @@ export function parseFrontMatter(text) {
   return { meta, body: text.slice(m[0].length) };
 }
 
-export async function showArticle(name, layerKey, config) {
-  const res = await fetch(`content/articles/${name}.md`);
-  const text = res.ok ? await res.text() : `---\ntitle: ${name}\n---\n*This article has not been written yet.*`;
+// Show an article in the side panel.
+//   file     : Markdown file name in content/articles (without .md)
+//   title    : title to use if the file has none / does not exist yet
+//   crumb    : small "Model › Part" line above the title (HTML)
+//   chips    : system / discipline links under the title (HTML)
+//   fallback : text shown when the article file does not exist yet
+//   after    : extra HTML added at the end (e.g. a list of parts)
+export async function showArticle({ file, title = '', crumb = '', chips = '', fallback = '*This article has not been written yet.*', after = '' }) {
+  const res = file ? await fetch(`content/articles/${file}.md`) : null;
+  const text = res?.ok ? await res.text() : `---\ntitle: ${title}\n---\n${fallback}`;
   const { meta, body } = parseFrontMatter(text);
-
-  // Breadcrumb: Category › Layer (the category name links to its overview)
-  const catKey = layerKey ? layerKey.split('/')[0] : null;
-  const crumb = catKey
-    ? `<a href="#/${catKey}">${config.categories[catKey].label}</a> › ${config.layers[layerKey].label}`
-    : 'Category overview';
 
   // Standards tags, e.g. "SI 5281, LEED" -> small pills
   const tags = (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean)
@@ -41,10 +42,12 @@ export async function showArticle(name, layerKey, config) {
 
   box.innerHTML = `
     <div class="crumb">${crumb}</div>
-    <h1>${meta.title || name}</h1>
+    <h1>${meta.title || title || file}</h1>
+    ${chips}
     ${meta.status === 'draft' ? '<div class="draft">Draft — content not yet reviewed</div>' : ''}
     ${tags ? `<div class="tags">${tags}</div>` : ''}
-    ${marked.parse(body)}`;
+    ${marked.parse(body)}
+    ${after}`;
 
   // Image paths in Markdown are written relative to the article file
   // (e.g. ../images/stair.svg); fix them up for the page.
