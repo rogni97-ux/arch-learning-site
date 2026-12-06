@@ -65,7 +65,8 @@ replace the file in `model/`, and add one entry under that model in
 switcher. Model IDs appear in links (`#/city-block/...`), so never rename them.
 The city block and stair detail are placeholders made of plain boxes by
 `tools/make_placeholder_models.py`; replace them with real models when ready.
-Models exported without outline lines get them drawn automatically.
+All models get the same outline edges, drawn automatically where faces meet at a
+sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidden.
 
 ## 4. Hover, select, isolate
 
@@ -73,6 +74,11 @@ Models exported without outline lines get them drawn automatically.
   camera through the mouse into the scene ("raycasting") and asks which surface
   it hits first. That part glows orange.
 - **Click:** the program changes the web address to e.g. `#/building/Envelope/Windows`.
+- **Sidebar layout:** on the far left is a narrow column of icons (models,
+  "Browse by" lists, show/hide list, reset). Hovering it widens it to show the
+  titles. Icons are drawn in `js/icons.js`; each model and list picks one with
+  `"icon"` in its settings file. Next to it is the parts list: each group folds
+  open with its arrow, shows about four parts and scrolls if there are more.
 - **View modes:** hovering a group title in the sidebar (e.g. STRUCTURE) isolates
   every part of that group in the model; clicking it keeps it isolated and opens
   its overview. "Browse by" switches the list between System and Discipline.
