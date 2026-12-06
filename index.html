@@ -26,21 +26,31 @@
   <!-- The 3D view fills the whole window -->
   <div id="viewer"></div>
 
-  <!-- Top-left: title and the list of categories / layers -->
+  <!-- Far left: a narrow column of icons. Hovering it widens it to show the
+       titles. Top: the models; middle: the "Browse by" lists; bottom: tools.
+       Filled in by js/main.js from content/models.json and taxonomies.json. -->
+  <nav id="rail" aria-label="Models and views">
+    <div class="rail-brand"><span class="mark">BA</span><span class="lbl">Building Anatomy</span></div>
+    <div class="rail-title lbl">Model</div>
+    <div id="model-switch" class="rail-group"></div>
+    <div class="rail-title lbl">Browse by</div>
+    <div id="browse-by" class="rail-group"></div>
+    <div class="rail-group rail-bottom">
+      <button id="toggle-list" type="button"></button>
+      <button id="reset" type="button"></button>
+    </div>
+  </nav>
+
+  <!-- Next to it: search and the grouped list of parts (each group folds open) -->
   <aside id="sidebar">
-    <h1>Building Anatomy</h1>
-    <p class="hint">Drag to orbit · scroll to zoom · click a part to read about it</p>
-    <!-- Which 3D model is shown (filled in by js/main.js from content/models.json) -->
-    <div class="seg-label">Model</div>
-    <div id="model-switch" class="seg"></div>
-    <!-- How the list below is grouped: by system, by discipline… -->
-    <div class="seg-label">Browse by</div>
-    <div id="browse-by" class="seg"></div>
+    <div class="side-head">
+      <h1 id="side-title">Building Anatomy</h1>
+      <p class="hint" id="side-sub">Drag to orbit · scroll to zoom · click a part</p>
+    </div>
     <!-- Search: type a part name, a standard (SI 2378) or any word -->
     <input id="search" type="search" placeholder="Search parts, articles, standards…" autocomplete="off" aria-label="Search">
     <ul id="search-results"></ul>
     <nav id="layer-list"><!-- filled in by js/main.js --></nav>
-    <button id="reset" type="button">Reset view</button>
   </aside>
 
   <!-- Small label that follows the mouse when hovering a part -->

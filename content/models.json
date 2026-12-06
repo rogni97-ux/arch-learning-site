@@ -1,11 +1,12 @@
 {
-  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'article' is the Markdown file in content/articles, without .md.",
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md.",
 
   "default": "building",
 
   "models": {
     "building": {
       "label": "Residential building",
+      "icon": "building",
       "scale": "Building",
       "file": "model/building.glb",
       "layers": {
@@ -26,6 +27,7 @@
 
     "city-block": {
       "label": "City block",
+      "icon": "city",
       "scale": "District",
       "placeholder": true,
       "file": "model/city-block.glb",
@@ -47,6 +49,7 @@
 
     "detail-stair": {
       "label": "Stair detail",
+      "icon": "detail",
       "scale": "Detail",
       "placeholder": true,
       "file": "model/detail-stair.glb",

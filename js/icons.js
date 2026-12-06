@@ -1,0 +1,23 @@
+// =============================================================
+//  icons.js — small line icons used in the sidebar (24 x 24, drawn as SVG)
+//  To give a model or a list its own icon, add a name here and use it
+//  as "icon" in content/models.json or content/taxonomies.json.
+// =============================================================
+const PATHS = {
+  building:   '<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>',
+  city:       '<path d="M3 21h18M4 21V11h5v10M9 21V5h6v16M15 21v-8h5v8M11.5 9h1M11.5 13h1"/>',
+  detail:     '<path d="M3 20h4v-4h4v-4h4V8h4V4h2"/><path d="M5 13l12-9" stroke-dasharray="2 2"/>',
+  layers:     '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+  helmet:     '<path d="M3 17h18M5 17v-2a7 7 0 0 1 14 0v2M10 8v4M14 8v4"/>',
+  tag:        '<path d="M3 12V3h9l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+  search:     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  home:       '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+  list:       '<path d="M9 6h12M9 12h12M9 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  chevron:    '<path d="M9 6l6 6-6 6"/>',
+  cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+};
+
+export function icon(name, cls = 'icon') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] ?? PATHS.cube}</svg>`;
+}

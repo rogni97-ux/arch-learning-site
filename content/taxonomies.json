@@ -3,6 +3,7 @@
 
   "systems": {
     "label": "System",
+    "icon": "layers",
     "terms": {
       "Structure":      { "label": "Structure",      "article": "structure", "aliases": ["Construction"] },
       "Envelope":       { "label": "Envelope",       "article": "envelope" },
@@ -17,6 +18,7 @@
 
   "disciplines": {
     "label": "Discipline",
+    "icon": "helmet",
     "terms": {
       "Architecture":           { "label": "Architecture" },
       "Structural-engineering": { "label": "Structural engineering" },
