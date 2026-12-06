@@ -22,6 +22,16 @@ const PATHS = {
   globe:      '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
   section:    '<path d="M4 15l8-4 8 4-8 4z"/><path d="M4 9l8-4 8 4" stroke-dasharray="2 2"/><path d="M2 12h20"/>',
   flip:       '<path d="M7 4v16M17 4v16M7 8h10M14 5l3 3-3 3"/>',
+  tower:      '<path d="M8 21V3h8v18M5 21h14M10.5 6h3M10.5 9.5h3M10.5 13h3M10.5 16.5h3"/>',
+  house:      '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
+  public:     '<path d="M3 9l9-5 9 5M4 9h16M6 9v9M10 9v9M14 9v9M18 9v9M3 21h18M4 18h16"/>',
+  floor:      '<path d="M3 5h18v14H3zM10 5v6H3M14 19v-6h7M10 15v4"/>',
+  facade:     '<path d="M4 3v18M9 3v18M9 7h11M9 12h11M9 17h11M14 3v4M17 7v5M14 12v5M17 17v4"/>',
+  stairs:     '<path d="M3 20h4v-4h4v-4h4V8h4V4h2"/><path d="M5 13l12-9" stroke-dasharray="2 2"/>',
+  furniture:  '<path d="M4 11h16M6 11v9M18 11v9M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/>',
+  landscape:  '<path d="M3 20h18M12 20v-6"/><circle cx="12" cy="9" r="5"/><path d="M5 20v-3h4v3"/>',
+  zoomIn:     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/>',
+  zoomOut:    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 };
 

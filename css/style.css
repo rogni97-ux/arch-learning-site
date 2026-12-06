@@ -43,6 +43,40 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
 #rail button.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
 #rail button small { display: block; font-size: 11px; color: var(--muted); }
 .icon { flex: none; width: 20px; height: 20px; }
+#rail button .more { margin-left: auto; display: flex; color: var(--muted); opacity: 0; transition: opacity .12s ease; }
+#rail:hover .more, #rail:focus-within .more { opacity: 1; }
+#rail button .more .icon { width: 14px; height: 14px; }
+#rail button[aria-expanded] .more { color: var(--accent); }
+
+/* ---------- Menu of models at one scale (opens from the rail) ---------- */
+#model-menu { position: fixed; z-index: 6; min-width: 230px; padding: 6px;
+  background: rgba(30, 33, 37, .97); backdrop-filter: blur(6px); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45); border: 1px solid #2d3136; }
+#model-menu .menu-title { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); padding: 6px 10px 4px; }
+#model-menu a { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 8px;
+  color: var(--text); text-decoration: none; font-size: 13px; }
+#model-menu a:hover, #model-menu a:focus-visible { background: rgba(255, 122, 0, .12); outline: none; }
+#model-menu a.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
+#model-menu small { display: block; font-size: 11px; color: var(--muted); }
+
+/* ---------- Scale ladder under the view cube ---------- */
+#lod { position: fixed; top: 124px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px; background: rgba(30, 33, 37, .85); backdrop-filter: blur(6px); border-radius: 12px; }
+#lod button { position: relative; border: 0; background: none; color: var(--text); cursor: pointer; border-radius: 8px; }
+#lod .lod-zoom { width: 36px; height: 36px; display: grid; place-items: center; }
+#lod .lod-zoom:hover:not(:disabled) { background: rgba(255, 122, 0, .12); color: var(--accent); }
+#lod .lod-zoom:disabled { opacity: .3; cursor: default; }
+#lod .lod-step { width: 36px; height: 22px; display: grid; place-items: center; }
+#lod .lod-step i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }
+#lod .lod-step:hover i { border-color: var(--accent); }
+#lod .lod-step.on i { background: var(--accent); border-color: var(--accent); }
+/* Scale names appear beside the dots (the current one always). */
+#lod .lod-step span { position: absolute; right: 42px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(30, 33, 37, .92); color: var(--text);
+  opacity: 0; pointer-events: none; transition: opacity .12s ease; unicode-bidi: plaintext; }
+#lod .lod-step.on span { opacity: 1; color: var(--accent); }
+#lod:hover .lod-step span { opacity: 1; }
+[dir=rtl] #lod .lod-step span { right: auto; left: 42px; }
 
 /* ---------- Parts list (next to the rail) ---------- */
 #sidebar { position: fixed; top: var(--gap); left: calc(var(--gap) * 1.6 + var(--rail-w)); width: 250px;
@@ -214,7 +248,22 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 #cut-pos { width: 160px; accent-color: var(--accent); }
 .section-on #legend { bottom: calc(var(--gap) + 100px); }
 
-/* ---------- Hebrew: right-to-left, everything mirrored ---------- */
+/* ---------- Hebrew ----------
+   Text reads right-to-left everywhere. The layout itself is only mirrored
+   when MIRROR_LAYOUT is on in js/i18n.js (that sets dir=rtl on the page). */
+[lang=he] #article, [lang=he] #search-results, [lang=he] #welcome { direction: rtl; text-align: right; }
+[lang=he] #article th, [lang=he] #article td { text-align: right; }
+[lang=he] #article blockquote { border-left: 0; border-right: 3px solid var(--accent); padding: 0 12px 0 0; }
+[lang=he] #article h1, [lang=he] #article h2 { font-family: "Frank Ruhl Libre", David, "Times New Roman", serif; }
+[lang=he] .lbl, [lang=he] .cat-title, [lang=he] .cat-items button, [lang=he] .label,
+[lang=he] #legend, [lang=he] #side-title, [lang=he] #side-sub, [lang=he] #toolbar span { unicode-bidi: plaintext; }
+[lang=he] #panel #close { right: auto; left: 14px; }
+[lang=he] #sidebar, [lang=he] #model-menu { direction: rtl; }
+[lang=he] #sidebar .cat-items button, [lang=he] #model-menu a { text-align: right; }
+[lang=he] #sidebar .cat-items { padding: 0 24px 8px 0; }
+[lang=he] #sidebar .cat-toggle .icon { transform: scaleX(-1); }
+[lang=he] #sidebar .cat.open .cat-toggle .icon { transform: rotate(90deg); }
+[lang=he] #rail .rail-title { text-align: left; }
 [dir=rtl] #rail { left: auto; right: var(--gap); }
 [dir=rtl] #rail:hover, [dir=rtl] #rail:focus-within { box-shadow: -6px 0 24px rgba(0, 0, 0, .35); }
 [dir=rtl] #rail button, [dir=rtl] .cat-items button { text-align: right; }
@@ -225,10 +274,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 [dir=rtl] .cat.open .cat-toggle .icon { transform: rotate(90deg); }
 [dir=rtl] #panel { right: auto; left: 0; transform: translateX(-100%); box-shadow: 10px 0 30px rgba(0, 0, 0, .4); }
 [dir=rtl] .panel-open #panel { transform: none; }
-[dir=rtl] #close { right: auto; left: 14px; }
-[dir=rtl] #article th, [dir=rtl] #article td { text-align: right; }
-[dir=rtl] #article blockquote { border-left: 0; border-right: 3px solid var(--accent); }
-[dir=rtl] #article h1, [dir=rtl] #article h2 { font-family: "Frank Ruhl Libre", David, "Times New Roman", serif; }
 @media (max-width: 800px) {
   [dir=rtl] #sidebar { right: calc(var(--gap) * 1.6 + var(--rail-w)); left: var(--gap); }
 }

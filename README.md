@@ -36,7 +36,7 @@ js/viewcube.js          the camera cube in the corner
 js/section.js           the section cut tool
 js/i18n.js              interface text in English and Hebrew
 js/vendor/              third-party libraries (three.js, marked), MIT licence
-model/*.glb             the 3D models (building + placeholder city block and stair detail)
+model/*.glb             the 3D models (medium building + placeholders for the other scales)
 content/models.json     every model, its layers, their articles, systems and disciplines
 content/taxonomies.json the "Browse by" lists: systems, disciplines
 tools/                  script that makes the placeholder models

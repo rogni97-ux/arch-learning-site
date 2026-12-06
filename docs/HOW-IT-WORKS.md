@@ -60,11 +60,23 @@ and it appears as a new "Browse by" button.
 replace the file in `model/`, and add one entry under that model in
 `models.json` plus a new `.md` article.
 
+**Scales.** Models are sorted into four scales, from far to close: City,
+Building, Floor, Detail (`levels` in `models.json`). The rail shows one button
+per scale; a scale with more than one model (Building: tower, medium, small
+house, public; Detail: facade, stairs, furniture, landscape) opens a menu.
+Under the view cube, the scale ladder has zoom-out / zoom-in buttons and a dot
+per scale. Changing model fades the view: it zooms in when going to a closer
+scale, out when going to a farther one. Zooming returns to the model you last
+looked at in that scale.
+
 **To add a new model:** put the `.glb` in `model/` and add an entry under
-`models` in `models.json` (ID, label, file, layers). It appears in the Model
-switcher. Model IDs appear in links (`#/city-block/...`), so never rename them.
-The city block and stair detail are placeholders made of plain boxes by
-`tools/make_placeholder_models.py`; replace them with real models when ready.
+`models` in `models.json`: ID, `label` / `label_he`, `level` (city, building,
+floor or detail), `icon`, optional `note` / `note_he` (the grey line in the
+menu), `file` and `layers`. It appears in that scale's menu. Model IDs appear in
+links (`#/city-block/...`), so never rename them. Everything except the medium
+building is a placeholder made of plain boxes by
+`tools/make_placeholder_models.py` (`"placeholder": true`); replace them with
+real models when ready.
 All models get the same outline edges, drawn automatically where faces meet at a
 sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidden.
 
@@ -128,7 +140,10 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
 ## 4b. Hebrew and other languages
 
 The globe button in the rail switches between English and Hebrew (the choice is
-remembered; the page reloads). Hebrew turns the whole layout right-to-left.
+remembered; the page reloads). In Hebrew all text reads right-to-left, but the
+panels stay where they are in English (rail and list on the left, article on
+the right). To mirror the whole layout as well, set `MIRROR_LAYOUT = true` in
+`js/i18n.js`.
 
 - **Interface text:** `js/i18n.js`, one list per language (`en`, `he`).
 - **Names of models, parts and groups:** `label_he` next to `label` in

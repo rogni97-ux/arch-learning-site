@@ -12,7 +12,7 @@ const TEXT = {
     title: 'Building Anatomy · Interactive learning',
     brand: 'Building Anatomy',
     about: 'About this site · how to use it',
-    model: 'Model',
+    model: 'Scale',
     browseBy: 'Browse by',
     partsList: 'Parts list',
     partsListTip: 'Show or hide the parts list',
@@ -24,6 +24,10 @@ const TEXT = {
     search: 'Search parts, articles…  ( / )',
     noResults: 'No results',
     placeholder: 'placeholder',
+    zoomIn: n => `Zoom in to ${n}`,
+    zoomOut: n => `Zoom out to ${n}`,
+    scaleLadder: 'Scale',
+    chooseModel: n => `Choose a ${n.toLowerCase()} model`,
     notGrouped: 'Not grouped yet',
     showHide: name => `Show or hide ${name}`,
     close: 'Close article',
@@ -65,7 +69,7 @@ const TEXT = {
     title: 'אנטומיה של בניין · לימוד אינטראקטיבי',
     brand: 'אנטומיה של בניין',
     about: 'על האתר · איך משתמשים',
-    model: 'מודל',
+    model: 'קנה מידה',
     browseBy: 'מיון לפי',
     partsList: 'רשימת חלקים',
     partsListTip: 'הצגה או הסתרה של רשימת החלקים',
@@ -77,6 +81,10 @@ const TEXT = {
     search: 'חיפוש חלקים, ערכים…  ( / )',
     noResults: 'אין תוצאות',
     placeholder: 'מודל זמני',
+    zoomIn: n => `התקרבות: ${n}`,
+    zoomOut: n => `התרחקות: ${n}`,
+    scaleLadder: 'קנה מידה',
+    chooseModel: n => `בחירת מודל: ${n}`,
     notGrouped: 'עדיין ללא קבוצה',
     showHide: name => `הצגה או הסתרה של ${name}`,
     close: 'סגירת הערך',
@@ -120,7 +128,11 @@ export const LANGS = Object.keys(TEXT);
 const stored = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
 // Language: remembered choice, else the browser's language, else English.
 export const lang = TEXT[stored] ? stored : (navigator.language || '').startsWith('he') ? 'he' : 'en';
-export const rtl = lang === 'he';
+// Hebrew text always reads right-to-left. MIRROR_LAYOUT decides whether the
+// whole page is mirrored too (menus on the right, article on the left).
+// Off: the panels stay where they are in English and only the text turns.
+const MIRROR_LAYOUT = false;
+export const rtl = lang === 'he' && MIRROR_LAYOUT;
 
 export function t(key, ...args) {
   const v = TEXT[lang][key] ?? TEXT.en[key] ?? key;

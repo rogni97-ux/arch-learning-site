@@ -65,6 +65,13 @@ window.addEventListener('error', e => (loadingEl.textContent = tr('startError') 
 const [settings, TAX] = await Promise.all(
   ['content/models.json', 'content/taxonomies.json'].map(u => fetch(u).then(r => r.json())));
 const MODELS = settings.models;
+// Scales, from far to close: City > Building > Floor > Detail. Each model
+// belongs to one ("level" in models.json); the zoom buttons step between them.
+const LEVELS = settings.levels;
+const LEVEL_IDS = Object.keys(LEVELS);
+const modelsIn = lv => Object.keys(MODELS).filter(id => MODELS[id].level === lv);
+const levelOf = id => LEVEL_IDS.indexOf(MODELS[id]?.level);
+const lastInLevel = {}; // the model last shown at each scale, so zooming returns to it
 const TAX_IDS = Object.keys(TAX).filter(k => !k.startsWith('_'));
 
 const baseMaterial  = new THREE.MeshStandardMaterial({ color: COLORS.model, roughness: 0.85 });
@@ -168,18 +175,68 @@ function findLayerKey(obj, cfg) {
 }
 
 // Show another model: swap it into the scene and rebuild the sidebar.
-async function setModel(id) {
-  const m = await loadModel(id);
-  if (cur === m) return;
+// Between models the view fades: zooming in towards a closer scale
+// (City > Building > Floor > Detail), out towards a farther one, or a
+// plain fade between two models of the same scale.
+// One model change at a time: a second click waits for the first to finish.
+let switching = Promise.resolve();
+function setModel(id) { return (switching = switching.then(() => changeModel(id))); }
+async function changeModel(id) {
+  if (cur?.id === id) return;
+  const loading = loadModel(id);
+  const step = cur ? Math.sign(levelOf(id) - levelOf(cur.id)) : null;
+  const fade = cur && !reduceMotion;
+  const ZOOM = 2.2; // how far the camera zooms during the change
+  const keepDir = cur ? currentDir() : null;
+  if (fade) {
+    anim = null;
+    const z0 = camera.zoom, t0 = controls.target.clone();
+    // Zooming in: head for what is selected, if anything.
+    const t1 = step > 0 && (selected || group) ? currentBox().getCenter(new THREE.Vector3()) : t0;
+    await tween(320, k => {
+      fadeTo(1 - k);
+      camera.zoom = z0 * Math.pow(step > 0 ? ZOOM : step < 0 ? 1 / ZOOM : 1.08, k);
+      applyCam({ target: t0.clone().lerp(t1, k), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom });
+    });
+  }
+  const m = await loading;
+  if (cur === m) { fadeTo(1); return; }
   if (cur) scene.remove(cur.root);
   cur = m;
+  lastInLevel[MODELS[id].level] = id;
   scene.add(m.root);
   section.setModel(m);
   selected = group = hovered = preview = focused = focusBox = null;
   buildSidebar();
   updateToolbar();
-  frame(m.box, false);
+  frame(m.box, false, 1.1, keepDir ?? ISO_DIR);
   scheduleLabels();
+  if (fade) {
+    const z1 = camera.zoom;
+    await tween(380, k => {
+      fadeTo(k);
+      camera.zoom = z1 * Math.pow(step > 0 ? 1 / ZOOM : step < 0 ? ZOOM : 0.93, 1 - k);
+      camera.updateProjectionMatrix();
+    });
+  }
+}
+
+// Run fn(k) every frame for ms milliseconds, k going 0 → 1 (eased).
+function tween(ms, fn) {
+  return new Promise(done => {
+    const t0 = performance.now();
+    const tick = now => {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+      if (t < 1) requestAnimationFrame(tick); else done();
+    };
+    requestAnimationFrame(tick);
+  });
+}
+// Fade the 3D view (and its name tags) in or out.
+function fadeTo(v) {
+  renderer.domElement.style.opacity = v;
+  document.getElementById('labels').style.opacity = v;
 }
 
 // ---------- 5. Groups: which parts belong to a system / discipline ----------
@@ -501,16 +558,78 @@ function setBrowseBy(tax) {
 // Fill a column of the icon rail: one button per item, icon + title.
 function railButtons(el, items, activeId, onPick) {
   el.innerHTML = '';
-  for (const { id, label, iconName, note } of items) {
+  for (const { id, label, iconName, note, menu } of items) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = `${icon(iconName)}<span class="lbl">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span>`;
+    b.innerHTML = `${icon(iconName)}<span class="lbl">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span>` +
+      (menu ? `<span class="more">${icon('chevron')}</span>` : '');
     b.title = label;
+    b.dataset.id = id;
     b.classList.toggle('on', id === activeId);
     b.setAttribute('aria-pressed', id === activeId);
-    b.onclick = () => onPick(id);
+    if (menu) b.setAttribute('aria-haspopup', 'menu');
+    b.onclick = () => onPick(id, b);
     el.appendChild(b);
   }
+}
+
+// The menu of models at one scale (e.g. Building: tower, medium, small, public).
+const modelMenu = document.getElementById('model-menu');
+function openModelMenu(lv, btn) {
+  if (!modelMenu.hidden && modelMenu.dataset.level === lv) return closeModelMenu();
+  modelMenu.dataset.level = lv;
+  modelMenu.setAttribute('aria-label', tr('chooseModel', L(LEVELS[lv])));
+  modelMenu.innerHTML = `<div class="menu-title">${esc(L(LEVELS[lv]))}</div>`;
+  for (const id of modelsIn(lv)) {
+    const m = MODELS[id];
+    const note = [m[`note_${lang}`] ?? m.note, m.placeholder && tr('placeholder')].filter(Boolean).join(' · ');
+    const a = document.createElement('a');
+    a.href = '#/' + id;
+    a.setAttribute('role', 'menuitem');
+    a.classList.toggle('on', id === cur.id);
+    a.innerHTML = `${icon(m.icon)}<span>${esc(L(m))}${note ? `<small>${esc(note)}</small>` : ''}</span>`;
+    a.onclick = closeModelMenu;
+    modelMenu.appendChild(a);
+  }
+  // Beside the rail at its opened width (it may still be sliding open).
+  const r = btn.getBoundingClientRect(), rail = document.getElementById('rail').getBoundingClientRect();
+  const railOpen = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-open')) || 220;
+  modelMenu.hidden = false;
+  modelMenu.style.top = `${Math.min(r.top, innerHeight - modelMenu.offsetHeight - 12)}px`;
+  if (rtl) { modelMenu.style.left = 'auto'; modelMenu.style.right = `${innerWidth - rail.right + railOpen + 8}px`; }
+  else modelMenu.style.left = `${rail.left + railOpen + 8}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  modelMenu.querySelector('a.on, a')?.focus({ preventScroll: true });
+}
+function closeModelMenu() {
+  modelMenu.hidden = true;
+  document.querySelectorAll('#model-switch [aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+}
+addEventListener('pointerdown', e => {
+  if (!modelMenu.hidden && !modelMenu.contains(e.target) && !e.target.closest('#model-switch')) closeModelMenu();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !modelMenu.hidden) closeModelMenu(); });
+
+// Scale ladder under the view cube: zoom out / the four scales / zoom in.
+const lod = document.getElementById('lod');
+function stepModel(d) {
+  const lv = LEVEL_IDS[levelOf(cur.id) + d];
+  if (!lv) return null;
+  return lastInLevel[lv] && MODELS[lastInLevel[lv]] ? lastInLevel[lv] : modelsIn(lv).find(id => !MODELS[id].placeholder) ?? modelsIn(lv)[0];
+}
+function updateLod() {
+  const i = levelOf(cur.id);
+  const outTo = stepModel(-1), inTo = stepModel(1);
+  lod.innerHTML =
+    `<button type="button" class="lod-zoom" data-go="${outTo ?? ''}" ${outTo ? '' : 'disabled'} title="${outTo ? esc(tr('zoomOut', L(LEVELS[LEVEL_IDS[i - 1]]))) : ''}" aria-label="${outTo ? esc(tr('zoomOut', L(LEVELS[LEVEL_IDS[i - 1]]))) : ''}">${icon('zoomOut')}</button>` +
+    LEVEL_IDS.map((lv, j) => {
+      const to = j === i ? cur.id : lastInLevel[lv] ?? modelsIn(lv).find(id => !MODELS[id].placeholder) ?? modelsIn(lv)[0];
+      return `<button type="button" class="lod-step${j === i ? ' on' : ''}" data-go="${to}" title="${esc(L(LEVELS[lv]))}" aria-label="${esc(L(LEVELS[lv]))}"${j === i ? ' aria-current="true"' : ''}><i></i><span>${esc(L(LEVELS[lv]))}</span></button>`;
+    }).join('') +
+    `<button type="button" class="lod-zoom" data-go="${inTo ?? ''}" ${inTo ? '' : 'disabled'} title="${inTo ? esc(tr('zoomIn', L(LEVELS[LEVEL_IDS[i + 1]]))) : ''}" aria-label="${inTo ? esc(tr('zoomIn', L(LEVELS[LEVEL_IDS[i + 1]]))) : ''}">${icon('zoomIn')}</button>`;
+  lod.querySelectorAll('button[data-go]').forEach(b => {
+    b.onclick = () => { if (b.dataset.go && b.dataset.go !== cur.id) location.hash = '#/' + b.dataset.go; };
+  });
 }
 
 // Which groups are folded open, per model and list ("building|systems|Structure").
@@ -519,10 +638,20 @@ const groupId = term => `${cur.id}|${browseBy}|${term}`;
 
 function buildSidebar() {
   // Rail: one icon per model, one per "Browse by" list.
+  // Rail: one icon per scale. A scale with several models opens a menu.
+  const curLevel = MODELS[cur.id].level;
   railButtons(document.getElementById('model-switch'),
-    Object.entries(MODELS).map(([id, m]) => ({ id, label: L(m), iconName: m.icon,
-      note: [lang === 'en' && m.scale, m.placeholder && tr('placeholder')].filter(Boolean).join(' · ') })),
-    cur.id, id => (location.hash = '#/' + id));
+    LEVEL_IDS.map(lv => {
+      const shown = lv === curLevel ? cur.id : lastInLevel[lv];
+      return { id: lv, label: L(LEVELS[lv]), iconName: LEVELS[lv].icon,
+        note: modelsIn(lv).length > 1 && shown ? L(MODELS[shown]) : '', menu: modelsIn(lv).length > 1 };
+    }),
+    curLevel, (lv, btn) => {
+      const ids = modelsIn(lv);
+      if (ids.length === 1) { closeModelMenu(); location.hash = '#/' + ids[0]; }
+      else openModelMenu(lv, btn);
+    });
+  updateLod();
   railButtons(document.getElementById('browse-by'),
     TAX_IDS.map(x => ({ id: x, label: L(TAX[x]), iconName: TAX[x].icon })), browseBy, setBrowseBy);
   document.getElementById('side-title').textContent = L(cur.cfg);
@@ -842,7 +971,11 @@ renderer.setAnimationLoop(() => {
   }
   controls.update();
   renderer.render(scene, camera);
-  viewCube.render(rtl ? freeArea().L + 96 + 32 : freeArea().R); // top corner of the free area
+  const fa = freeArea();
+  viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
+  // The scale ladder sits under the cube.
+  const lodX = Math.round((rtl ? fa.L + 96 + 32 : fa.R) - 16 - 48 - lod.offsetWidth / 2);
+  if (lod.dataset.x !== String(lodX)) { lod.dataset.x = lodX; lod.style.left = `${lodX}px`; }
   moveLabels();
 });
 

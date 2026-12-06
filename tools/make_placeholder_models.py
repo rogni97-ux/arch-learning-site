@@ -1,10 +1,19 @@
 """
-make_placeholder_models.py — builds two very simple placeholder models
-(plain boxes, no materials) so the model switcher has something to show
+make_placeholder_models.py — builds very simple placeholder models
+(plain boxes, no materials) so the model menus have something to show
 until the real models arrive:
 
-  model/city-block.glb    a city block: ground, streets, building volumes, park
-  model/detail-stair.glb  a stair detail: slabs, steps, landing, handrail
+  City      model/city-block.glb        ground, streets, building volumes, park
+  Building  model/building-tower.glb    tower: core, slabs, columns, curtain wall, roof plant
+            model/building-small.glb    private house: walls, slabs, pitched roof, windows, garden
+            model/building-public.glb   public building: colonnade, hall, glazing, roof, ramp
+  Floor     model/floor-typical.glb     one floor: slab, walls, partitions, core, windows, furniture
+  Detail    model/detail-facade.glb     wall section: concrete, insulation, stone, anchors, window
+            model/detail-stair.glb      stair: slabs, steps, landing, handrail
+            model/detail-furniture.glb  kitchen: base and wall cabinets, worktop, table, chairs
+            model/detail-landscape.glb  street edge: paving, kerb, drain, planter, tree, bench
+
+(The medium residential building, model/building.glb, is a real model.)
 
 Run from the repository folder:   python3 tools/make_placeholder_models.py
 
@@ -151,6 +160,205 @@ def detail_stair():
     m.save(OUT / "detail-stair.glb")
 
 
+def walls_ring(m, group, layer, x0, x1, z0, z1, y0, h, t):
+    """Four walls around a rectangle (outer faces on the rectangle)."""
+    w, d = x1 - x0, z1 - z0
+    cy = y0 + h / 2
+    m.box(group, layer, ((x0 + x1) / 2, cy, z0 + t / 2), (w, h, t))
+    m.box(group, layer, ((x0 + x1) / 2, cy, z1 - t / 2), (w, h, t))
+    m.box(group, layer, (x0 + t / 2, cy, (z0 + z1) / 2), (t, h, d - 2 * t))
+    m.box(group, layer, (x1 - t / 2, cy, (z0 + z1) / 2), (t, h, d - 2 * t))
+
+
+def building_tower():
+    """24 floors, 26 x 26 m, a concrete core and a glass curtain wall."""
+    m = Model()
+    H, n, S = 3.4, 24, 26
+    for i in range(n + 1):
+        m.box("Structure", "Slabs", (0, i * H, 0), (S, 0.3, S))
+    m.box("Structure", "Core", (0, n * H / 2, 0), (9, n * H + 1.5, 9))
+    for x in (-1, 0, 1):
+        for z in (-1, 0, 1):
+            if x or z:
+                m.box("Structure", "Columns", (x * 11.5, n * H / 2, z * 11.5), (0.8, n * H, 0.8))
+    for i in range(n):
+        y = i * H + H / 2 + 0.15
+        for (cx, cz, sx, sz) in ((0, S / 2 - 0.4, S - 1, 0.06), (0, -S / 2 + 0.4, S - 1, 0.06),
+                                 (S / 2 - 0.4, 0, 0.06, S - 1), (-S / 2 + 0.4, 0, 0.06, S - 1)):
+            m.box("Envelope", "Curtain-wall", (cx, y, cz), (sx, H - 0.4, sz))
+    m.box("Technical", "Roof-plant", (5, n * H + 1.4, -5), (8, 2.5, 6))
+    m.box("Technical", "Roof-plant", (-6, n * H + 1, 6), (5, 1.7, 4))
+    m.save(OUT / "building-tower.glb")
+
+
+def building_small():
+    """A two-storey private house, 11 x 8 m, with a pitched roof and garden."""
+    m = Model()
+    H = 3.0
+    m.box("Site", "Garden", (0, -0.1, 2), (22, 0.2, 20))
+    walls_ring(m, "Structure", "Walls", -5.5, 5.5, -4, 4, 0, 2 * H, 0.25)
+    for i in (0, 1):
+        m.box("Structure", "Slabs", (0, i * H + 0.1, 0), (10.9, 0.2, 7.9))
+    m.box("Structure", "Slabs", (0, 2 * H, 0), (11.4, 0.2, 8.4))
+    pitch = math.radians(30)
+    half = 4.6
+    run = half * math.cos(pitch)
+    for sgn in (-1, 1):
+        m.box("Envelope", "Roof", (0, 2 * H + half * math.sin(pitch) / 2 + 0.1, sgn * run / 2),
+              (12, 0.2, half), tilt=sgn * pitch)
+    for i in (0, 1):
+        for x in (-3, 0.5, 3.5):
+            m.box("Envelope", "Windows", (x, i * H + 1.5, 4.02), (1.4, 1.4, 0.05))
+            m.box("Envelope", "Windows", (x, i * H + 1.5, -4.02), (1.4, 1.4, 0.05))
+    m.box("Site", "Fence", (0, 0.6, 11.9), (22, 1.2, 0.15))
+    m.save(OUT / "building-small.glb")
+
+
+def building_public():
+    """A low public building (library / community centre): a glazed hall
+    under a deep roof on a colonnade, an auditorium box and a ramp."""
+    m = Model()
+    W, D, H = 60, 30, 4.5
+    m.box("Site", "Plaza", (0, -0.1, 4), (80, 0.2, 48))
+    for i in (0, 1):
+        m.box("Structure", "Slabs", (0, i * H + 0.15, 0), (W - 8, 0.3, D - 8))
+    m.box("Envelope", "Roof", (0, 2 * H + 0.4, 0), (W + 4, 0.8, D + 4))
+    for x in range(-28, 29, 8):
+        for z in (-15, 15):
+            m.box("Structure", "Columns", (x, H + 0.1, z), (0.6, 2 * H, 0.6))
+    for z in (-11, 11):
+        m.box("Envelope", "Glazing", (0, H, z), (W - 8, 2 * H - 0.4, 0.06))
+    for x in (-26, 26):
+        m.box("Envelope", "Glazing", (x, H, 0), (0.06, 2 * H - 0.4, D - 8))
+    m.box("Interior", "Hall", (12, H, 0), (16, 2 * H - 0.3, 14))
+    pitch = math.atan(1 / 12)
+    length = H / math.sin(pitch)
+    m.box("Circulation", "Ramp", (-14, H / 2, 17 + length * math.cos(pitch) / 2 - 1), (2.5, 0.3, length), tilt=pitch)
+    m.save(OUT / "building-public.glb")
+
+
+def floor_typical():
+    """One typical floor of a residential building: two flats around a core."""
+    m = Model()
+    W, D, H = 24, 16, 2.9
+    x0, x1, z0, z1 = -W / 2, W / 2, -D / 2, D / 2
+    m.box("Structure", "Slab", (0, -0.15, 0), (W + 0.4, 0.3, D + 0.4))
+    # Outer walls with window openings: wall pieces between windows.
+    t = 0.3
+    for z, sgn in ((z0, 1), (z1, -1)):
+        xs = [x0, -9, -7, -3, -1, 3, 5, 9, 11, x1]
+        for i in range(0, len(xs) - 1, 2):
+            m.box("Structure", "Walls", ((xs[i] + xs[i + 1]) / 2, H / 2, z + sgn * t / 2), (xs[i + 1] - xs[i], H, t))
+        for i in range(1, len(xs) - 1, 2):
+            m.box("Structure", "Walls", ((xs[i] + xs[i + 1]) / 2, 0.45, z + sgn * t / 2), (xs[i + 1] - xs[i], 0.9, t))
+            m.box("Structure", "Walls", ((xs[i] + xs[i + 1]) / 2, H - 0.2, z + sgn * t / 2), (xs[i + 1] - xs[i], 0.4, t))
+            m.box("Envelope", "Windows", ((xs[i] + xs[i + 1]) / 2, 1.7, z + sgn * t / 2), (xs[i + 1] - xs[i], 1.6, 0.05))
+    for x in (x0, x1):
+        m.box("Structure", "Walls", (x + (t / 2 if x < 0 else -t / 2), H / 2, 0), (t, H, D - 2 * t))
+    # Core: stair + lift between the flats.
+    walls_ring(m, "Circulation", "Core", -2.5, 2.5, -2, 4.5, 0, H, 0.25)
+    for i in range(8):
+        m.box("Circulation", "Core", (-1.3, 0.09 + i * 0.17, 3.6 - i * 0.28 - 0.14), (1.2, 0.17, 0.28))
+    # Partitions: thin walls between rooms.
+    for x in (-7, 7):
+        m.box("Interior", "Partitions", (x, H / 2, -3.5), (0.1, H, 8.4))
+    for x in (-9.5, 9.5):
+        m.box("Interior", "Partitions", (x, H / 2, 1), (4.2, H, 0.1))
+    # Furniture: beds, sofas, tables.
+    for sgn in (-1, 1):
+        m.box("Interior", "Furniture", (sgn * 9.5, 0.25, -5.5), (1.6, 0.5, 2.0))
+        m.box("Interior", "Furniture", (sgn * 4.5, 0.4, 5.5), (2.2, 0.8, 0.9))
+        m.box("Interior", "Furniture", (sgn * 4.5, 0.37, 2.8), (1.6, 0.06, 0.9))
+        m.box("Interior", "Furniture", (sgn * 10.5, 0.45, 5.8), (2.5, 0.9, 0.6))
+    m.save(OUT / "floor-typical.glb")
+
+
+def detail_facade():
+    """A 2.4 m wide piece of an outer wall, cut open to show its layers."""
+    m = Model()
+    W, H = 2.4, 3.2
+    m.box("Structure", "Slab-edge", (0, -0.1, -1.0), (W, 0.2, 2.2))
+    m.box("Structure", "Slab-edge", (0, H + 0.1, -1.0), (W, 0.2, 2.2))
+    # Concrete wall with a window opening.
+    m.box("Structure", "Concrete-wall", (-0.85, H / 2, 0.1), (0.7, H, 0.2))
+    m.box("Structure", "Concrete-wall", (0.85, H / 2, 0.1), (0.7, H, 0.2))
+    m.box("Structure", "Concrete-wall", (0, 0.45, 0.1), (1.0, 0.9, 0.2))
+    m.box("Structure", "Concrete-wall", (0, H - 0.3, 0.1), (1.0, 0.6, 0.2))
+    # Insulation boards, stopping short so the layers can be read.
+    m.box("Envelope", "Insulation", (-0.85, H / 2 - 0.2, 0.25), (0.7, H - 0.4, 0.05))
+    m.box("Envelope", "Insulation", (0.85, H / 2 - 0.2, 0.25), (0.7, H - 0.4, 0.05))
+    # Stone panels (60 x 40 cm, 3 cm thick) with joints, only on the lower part.
+    for row in range(6):
+        for col, x in enumerate((-1.05, -0.65, 0.65, 1.05)):
+            m.box("Envelope", "Stone", (x, 0.2 + row * 0.42, 0.34), (0.38, 0.4, 0.03))
+        if row < 2:
+            for x in (-0.2, 0.2):
+                m.box("Envelope", "Stone", (x, 0.2 + row * 0.42, 0.34), (0.38, 0.4, 0.03))
+    # Steel anchors holding the stone, behind the joints.
+    for row in range(6):
+        for x in (-0.85, 0.85):
+            m.box("Envelope", "Anchors", (x, 0.41 + row * 0.42, 0.3), (0.04, 0.04, 0.1))
+    # Window: frame + glass.
+    m.box("Envelope", "Window", (0, 0.92, 0.12), (1.0, 0.05, 0.16))
+    m.box("Envelope", "Window", (0, H - 0.62, 0.12), (1.0, 0.05, 0.16))
+    m.box("Envelope", "Window", (-0.48, H / 2 + 0.15, 0.12), (0.05, H - 1.55, 0.16))
+    m.box("Envelope", "Window", (0.48, H / 2 + 0.15, 0.12), (0.05, H - 1.55, 0.16))
+    m.box("Envelope", "Glass", (0, H / 2 + 0.15, 0.12), (0.92, H - 1.6, 0.02))
+    m.save(OUT / "detail-facade.glb")
+
+
+def detail_furniture():
+    """A small kitchen: base and wall cabinets, worktop, table with chairs."""
+    m = Model()
+    m.box("Room", "Shell", (0, -0.05, 0.6), (4.2, 0.1, 3.6))
+    m.box("Room", "Shell", (0, 1.3, -1.25), (4.2, 2.6, 0.1))
+    for i in range(5):
+        m.box("Interior", "Base-cabinets", (-1.6 + i * 0.6, 0.45, -0.9), (0.58, 0.8, 0.58))
+        if i != 2:
+            m.box("Interior", "Wall-cabinets", (-1.6 + i * 0.6, 1.85, -1.03), (0.58, 0.7, 0.33))
+    m.box("Interior", "Worktop", (-0.4, 0.88, -0.88), (3.04, 0.04, 0.64))
+    m.box("Technical", "Sink-and-hood", (-0.4, 0.86, -0.9), (0.5, 0.05, 0.4))
+    m.box("Technical", "Sink-and-hood", (-0.4, 1.7, -1.0), (0.6, 0.15, 0.45))
+    m.box("Interior", "Table", (0.6, 0.73, 1.2), (1.4, 0.04, 0.8))
+    for x in (0.0, 1.2):
+        for z in (0.85, 1.55):
+            m.box("Interior", "Table", (x, 0.36, z), (0.05, 0.71, 0.05))
+    for x, z in ((0.25, 0.5), (0.95, 0.5), (0.25, 1.9), (0.95, 1.9)):
+        m.box("Interior", "Chairs", (x, 0.45, z), (0.42, 0.04, 0.42))
+        back = 0.31 if z < 1 else -0.21
+        m.box("Interior", "Chairs", (x, 0.23, z), (0.36, 0.44, 0.36))
+        m.box("Interior", "Chairs", (x, 0.7, z - back + (0.1 if z < 1 else -0.1)), (0.42, 0.5, 0.04))
+    m.save(OUT / "detail-furniture.glb")
+
+
+def detail_landscape():
+    """A piece of street edge: paving, kerb, drainage channel, tree pit, bench."""
+    m = Model()
+    m.box("Site", "Soil", (0, -0.4, 0), (8, 0.6, 5))
+    for i in range(16):
+        for j in range(6):
+            if 5.5 <= i <= 9.5 and 1 <= j <= 3:
+                continue  # tree pit
+            m.box("Landscape", "Paving", (-3.75 + i * 0.5, -0.05, -1.25 + j * 0.5), (0.48, 0.08, 0.48))
+    m.box("Infrastructure", "Kerb", (0, 0.0, 1.75), (8, 0.25, 0.15))
+    m.box("Infrastructure", "Drainage", (0, -0.12, 2.1), (8, 0.06, 0.5))
+    m.box("Infrastructure", "Drainage", (0, -0.25, 2.1), (8, 0.15, 0.3))
+    walls_ring(m, "Landscape", "Planter", -0.85, 1.35, -0.85, 0.85, -0.3, 0.6, 0.1)
+    m.box("Landscape", "Tree", (0.25, 1.6, 0), (0.25, 3.2, 0.25))
+    m.box("Landscape", "Tree", (0.25, 4.0, 0), (2.6, 2.0, 2.6))
+    m.box("Landscape", "Bench", (-2.6, 0.45, -1.3), (1.8, 0.06, 0.45))
+    for x in (-3.3, -1.9):
+        m.box("Landscape", "Bench", (x, 0.21, -1.3), (0.08, 0.42, 0.4))
+    m.save(OUT / "detail-landscape.glb")
+
+
 if __name__ == "__main__":
     city_block()
+    building_tower()
+    building_small()
+    building_public()
+    floor_typical()
+    detail_facade()
     detail_stair()
+    detail_furniture()
+    detail_landscape()
