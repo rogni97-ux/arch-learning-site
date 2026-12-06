@@ -1,0 +1,107 @@
+/* =============================================================
+   style.css — colours, fonts and layout
+   Tip: the variables below control most of the look.
+   ============================================================= */
+:root {
+  --bg: #15171a;
+  --surface: #1e2125;
+  --text: #e6e6e6;
+  --muted: #9aa0a6;
+  --accent: #ff7a00;      /* orange, same as the selection colour */
+  --panel-width: 460px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
+  color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#viewer { position: fixed; inset: 0; }
+#viewer canvas { display: block; cursor: grab; }
+#viewer canvas:active { cursor: grabbing; }
+
+/* ---------- Sidebar ---------- */
+#sidebar { position: fixed; top: 20px; left: 20px; width: 220px; padding: 16px;
+  background: rgba(30, 33, 37, .85); backdrop-filter: blur(6px); border-radius: 10px; }
+#sidebar h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .02em; }
+.hint { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+.cat { margin-bottom: 12px; }
+.cat-title { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--muted); text-decoration: none; margin-bottom: 4px; }
+.cat-title:hover { color: var(--accent); }
+#sidebar button { display: block; width: 100%; text-align: left; background: none; border: 0;
+  color: var(--text); padding: 5px 8px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
+#sidebar button:hover { background: rgba(255, 122, 0, .12); }
+#sidebar button.active { background: var(--accent); color: #111; }
+/* Model switcher and "Browse by": rows of small toggle buttons */
+.seg-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 4px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+#sidebar .seg button { display: inline-block; width: auto; flex: 1 1 auto; text-align: center; font-size: 12px;
+  padding: 4px 8px; border: 1px solid #3a3e44; }
+#sidebar .seg button.on { background: var(--accent); border-color: var(--accent); color: #111; }
+/* Group titles: hover isolates the group in the model, click opens its overview */
+.cat-title.active { color: var(--accent); }
+
+#reset { margin-top: 6px; color: var(--muted) !important; font-size: 12px !important; }
+
+#tooltip { position: fixed; pointer-events: none; background: var(--accent); color: #111;
+  font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 4px; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
+
+/* ---------- Search ---------- */
+#search { width: 100%; margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3e44;
+  background: #15171a; color: var(--text); font: inherit; font-size: 14px; }
+#search:focus { outline: none; border-color: var(--accent); }
+#search-results { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow-y: auto; }
+#search-results li { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+#search-results li.active, #search-results li:hover { background: rgba(255, 122, 0, .15); }
+#search-results .where { font-size: 11px; color: var(--muted); }
+#search-results small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+#search-results .empty { color: var(--muted); cursor: default; }
+.searching #layer-list { display: none; }   /* results replace the list while typing */
+#sidebar { max-height: calc(100vh - 40px); overflow-y: auto; }
+
+/* ---------- Article panel (slides in from the right) ---------- */
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-width); max-width: 100%;
+  overflow-y: auto; background: #f8f9fa; color: #202122; padding: 28px 32px 60px;
+  transform: translateX(100%); transition: transform .35s ease;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, .4); }
+.panel-open #panel { transform: none; }
+#close { position: absolute; top: 12px; right: 14px; border: 0; background: none; font-size: 26px;
+  cursor: pointer; color: #54595d; }
+
+/* Wikipedia-like typography inside the article */
+#article { font-size: 15px; line-height: 1.6; }
+#article h1 { font-family: "Linux Libertine", Georgia, "Times New Roman", serif; font-weight: normal;
+  font-size: 30px; margin: 4px 0 8px; border-bottom: 1px solid #a2a9b1; padding-bottom: 4px; }
+#article h2 { font-family: "Linux Libertine", Georgia, serif; font-weight: normal; font-size: 22px;
+  border-bottom: 1px solid #a2a9b1; margin: 24px 0 8px; }
+#article h3 { font-size: 16px; margin: 18px 0 6px; }
+#article a { color: #3366cc; }
+#article table { border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+#article th, #article td { border: 1px solid #a2a9b1; padding: 4px 8px; text-align: left; }
+#article th { background: #eaecf0; }
+#article blockquote { margin: 10px 0; padding: 8px 12px; background: #fff3e6;
+  border-left: 3px solid var(--accent); font-size: 14px; }
+.crumb { font-size: 12px; color: #54595d; }
+.crumb a { color: #54595d !important; }
+.tags { margin: 6px 0 10px; }
+.tag { display: inline-block; font-size: 11px; padding: 2px 8px; margin: 0 4px 4px 0;
+  border-radius: 10px; background: #202122; color: #fff; }
+.chips { margin: 2px 0 4px; font-size: 12px; }
+.chips-label { color: #54595d; margin-right: 6px; }
+.chip { display: inline-block; padding: 1px 8px; margin: 0 4px 4px 0; border-radius: 10px;
+  border: 1px solid var(--accent); color: #a55800 !important; text-decoration: none; }
+.chip:hover { background: #fff3e6; }
+.muted { color: #54595d; }
+.draft { font-size: 12px; color: #a55800; margin-bottom: 6px; }
+
+/* Images with a caption become "figures" floated right, like Wikipedia thumbnails */
+#article figure { margin: 8px 0 12px; padding: 6px; background: #fff; border: 1px solid #c8ccd1; }
+#article figure img { width: 100%; display: block; }
+#article figcaption { font-size: 12.5px; color: #202122; padding: 4px 2px 0; line-height: 1.4; }
+#article img { max-width: 100%; }
+
+/* Phones: panel covers full width */
+@media (max-width: 800px) {
+  #sidebar { width: auto; right: 20px; }
+  .panel-open #sidebar { display: none; }
+}

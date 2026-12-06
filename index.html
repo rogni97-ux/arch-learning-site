@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Building Anatomy · Interactive learning</title>
+  <link rel="stylesheet" href="css/style.css">
+
+  <!--
+    The "import map" tells the browser where to download the libraries from.
+    - three  : the 3D engine (draws the building)
+    - marked : turns Markdown text files into HTML for the articles
+    They are saved in js/vendor so the site works without any install step.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./js/vendor/three.module.min.js",
+      "three/addons/": "./js/vendor/addons/",
+      "marked": "./js/vendor/marked.esm.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- The 3D view fills the whole window -->
+  <div id="viewer"></div>
+
+  <!-- Top-left: title and the list of categories / layers -->
+  <aside id="sidebar">
+    <h1>Building Anatomy</h1>
+    <p class="hint">Drag to orbit · scroll to zoom · click a part to read about it</p>
+    <!-- Which 3D model is shown (filled in by js/main.js from content/models.json) -->
+    <div class="seg-label">Model</div>
+    <div id="model-switch" class="seg"></div>
+    <!-- How the list below is grouped: by system, by discipline… -->
+    <div class="seg-label">Browse by</div>
+    <div id="browse-by" class="seg"></div>
+    <!-- Search: type a part name, a standard (SI 2378) or any word -->
+    <input id="search" type="search" placeholder="Search parts, articles, standards…" autocomplete="off" aria-label="Search">
+    <ul id="search-results"></ul>
+    <nav id="layer-list"><!-- filled in by js/main.js --></nav>
+    <button id="reset" type="button">Reset view</button>
+  </aside>
+
+  <!-- Small label that follows the mouse when hovering a part -->
+  <div id="tooltip" hidden></div>
+
+  <!-- Loading message, removed once the model is ready -->
+  <div id="loading">Loading…</div>
+  <!-- Shown only if the browser blocks JavaScript modules or 3D graphics -->
+  <noscript><div id="loading">This site needs JavaScript.</div></noscript>
+
+  <!-- Right: the article panel slides in when something is selected -->
+  <article id="panel" aria-hidden="true">
+    <button id="close" type="button" aria-label="Close article">×</button>
+    <div id="article"><!-- article HTML goes here --></div>
+  </article>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

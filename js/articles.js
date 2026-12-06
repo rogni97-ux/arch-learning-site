@@ -1,0 +1,75 @@
+// =============================================================
+//  articles.js — loads a Markdown article and shows it in the panel
+// =============================================================
+import { marked } from 'marked';
+
+const panel = document.getElementById('panel');
+const box = document.getElementById('article');
+
+// Each article starts with a small header ("front matter") between --- lines:
+//   ---
+//   title: Stairs
+//   category: Circulation
+//   tags: SI 1918, LEED
+//   ---
+// This function splits that header from the article text.
+export function parseFrontMatter(text) {
+  const m = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+  if (!m) return { meta: {}, body: text };
+  const meta = {};
+  for (const line of m[1].split('\n')) {
+    const i = line.indexOf(':');
+    if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return { meta, body: text.slice(m[0].length) };
+}
+
+// Show an article in the side panel.
+//   file     : Markdown file name in content/articles (without .md)
+//   title    : title to use if the file has none / does not exist yet
+//   crumb    : small "Model › Part" line above the title (HTML)
+//   chips    : system / discipline links under the title (HTML)
+//   fallback : text shown when the article file does not exist yet
+//   after    : extra HTML added at the end (e.g. a list of parts)
+export async function showArticle({ file, title = '', crumb = '', chips = '', fallback = '*This article has not been written yet.*', after = '' }) {
+  const res = file ? await fetch(`content/articles/${file}.md`) : null;
+  const text = res?.ok ? await res.text() : `---\ntitle: ${title}\n---\n${fallback}`;
+  const { meta, body } = parseFrontMatter(text);
+
+  // Standards tags, e.g. "SI 5281, LEED" -> small pills
+  const tags = (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean)
+    .map(t => `<span class="tag">${t}</span>`).join('');
+
+  box.innerHTML = `
+    <div class="crumb">${crumb}</div>
+    <h1>${meta.title || title || file}</h1>
+    ${chips}
+    ${meta.status === 'draft' ? '<div class="draft">Draft — content not yet reviewed</div>' : ''}
+    ${tags ? `<div class="tags">${tags}</div>` : ''}
+    ${marked.parse(body)}
+    ${after}`;
+
+  // Image paths in Markdown are written relative to the article file
+  // (e.g. ../images/stair.svg); fix them up for the page.
+  box.querySelectorAll('img').forEach(img => {
+    const src = img.getAttribute('src');
+    if (src.startsWith('../')) img.src = 'content/' + src.slice(3);
+  });
+
+  // Wrap images that have a title ("caption") in a figure, Wikipedia-style.
+  box.querySelectorAll('img[title]').forEach(img => {
+    const fig = document.createElement('figure');
+    img.replaceWith(fig);
+    fig.append(img, Object.assign(document.createElement('figcaption'), { textContent: img.title }));
+    // If the image was alone in a paragraph, lift the figure out of it.
+    const p = fig.parentElement;
+    if (p.tagName === 'P' && p.childNodes.length === 1) p.replaceWith(fig);
+  });
+
+  panel.scrollTop = 0;
+  panel.setAttribute('aria-hidden', 'false');
+}
+
+export function hideArticle() {
+  panel.setAttribute('aria-hidden', 'true');
+}
