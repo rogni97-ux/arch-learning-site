@@ -97,6 +97,26 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
   address, you can copy a link to a specific part and share it, and articles
   can link to each other (`[Windows](#/Envelope/Windows)`).
 
+## 4a. View tools
+
+- **View bar** (bottom, centred under the model): Axo, Plan and four elevations
+  (Front, Right, Back, Left). They frame whatever is selected, or the whole model.
+- **X-ray slider:** how visible the rest of the model stays when a part or group
+  is isolated. Remembered between visits.
+- **Colour by system / discipline:** paints every part in its group's colour, with
+  a legend above the bar and colour dots next to the group names. Colours come
+  from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
+  set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
+- **Labels:** up to eight name tags pinned to visible points of the parts on
+  screen (all parts, or the selected group). Click a tag to open the part.
+- **Links in articles that point at the model** (e.g. `[load-bearing walls](#/Construction/Walls)`)
+  get a small ◆ and a dashed underline; hovering one highlights that part.
+- **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
+- While an article is open the parts list folds away so the model has room;
+  the list button in the rail brings it back. The model is centred in the space
+  left free between the panels.
+- Visitors whose system asks for reduced motion get instant camera moves.
+
 ## 4b. Search
 
 The search box (`js/search.js`) downloads every article once when the page

@@ -22,7 +22,7 @@ const COLORS = {
   selected:   0xff7a00,  // strong orange when a part or group is selected
   selectedDim: 0x6e3300, // dark orange: rest of the layer when one element is clicked
 };
-const GHOST_OPACITY = 0.06;  // how visible the other parts stay when one is isolated
+const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
 const EDGE_ANGLE = 30;       // degrees: edges sharper than this get an outline
@@ -40,7 +40,7 @@ container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;      // smooth, slightly "heavy" orbit
-controls.maxPolarAngle = Math.PI / 2 - 0.05; // don't go below the ground
+controls.maxPolarAngle = Math.PI / 2; // don't go below the ground (exactly level is allowed, for elevations)
 
 // Soft lighting: one sky/ground light + one sun for shading.
 scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
@@ -73,7 +73,16 @@ let group = null;     // group currently isolated: { tax, term, keys: Set }
 let preview = null;   // Set of part keys isolated while hovering a group title
 let cur = null;       // the model on screen: { id, cfg, root, parts, box }
 let browseBy = 'systems'; // which taxonomy the sidebar is grouped by
+// Viewer settings remembered between visits (see section 10).
+const saved = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let ghostOpacity = saved('xray', GHOST_OPACITY); // X-ray slider
+let colourMode = saved('colourMode', false);     // colour every part by its group
+let labelsOn = saved('labels', true);            // name tags pinned to parts
+// Visitors who asked their system for less motion get instant camera moves.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}
+const PALETTE = [0x3f7fbf, 0x2e9b78, 0xb56f9a, 0xc9b84a, 0x58a6c9, 0x8d76c4, 0x6fae6a, 0x9a9a9a];
 
 // ---------- 4. Loading a model ----------
 const loaded = {};    // models already downloaded, by ID (switching back is instant)
@@ -156,7 +165,9 @@ async function setModel(id) {
   scene.add(m.root);
   selected = group = hovered = preview = focused = focusBox = null;
   buildSidebar();
+  updateToolbar();
   frame(m.box, false);
+  scheduleLabels();
 }
 
 // ---------- 5. Groups: which parts belong to a system / discipline ----------
@@ -164,6 +175,15 @@ const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
 const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
 const termLabel = (tax, term) => TAX[tax]?.terms[term]?.label ?? term;
 function labelOf(key) { return cur.cfg.layers[key]?.label ?? key; }
+// Colour of a group: "color" in taxonomies.json, or the next colour of a
+// colour-blind-friendly palette (orange is kept for selection).
+function termColor(tax, term) {
+  const t = TAX[tax].terms[term];
+  if (t?.color) return new THREE.Color(t.color).getHex();
+  return PALETTE[Object.keys(TAX[tax].terms).indexOf(term) % PALETTE.length];
+}
+const partColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
+const hex = c => '#' + c.toString(16).padStart(6, '0');
 function boxOf(keys) {
   const b = new THREE.Box3();
   keys.forEach(k => b.union(cur.parts[k].box));
@@ -173,38 +193,56 @@ function boxOf(keys) {
 // ---------- 6. Camera framing (isometric start view) ----------
 
 // margin: how much empty space to leave around the box (1.1 = tight fit,
-// bigger = more surroundings visible).
-function frame(box, animate = true, margin = 1.1) {
+// bigger = more surroundings visible). dir: direction to look from (for the
+// view buttons); by default the current one, or isometric at start.
+function frame(box, animate = true, margin = 1.1, dir = null) {
   const center = box.getCenter(new THREE.Vector3());
   // Never zoom in closer than MIN_FOCUS_SIZE metres, so tiny parts keep some context.
   // (Small detail models use their own size instead, so they fill the screen.)
   const minSize = Math.min(MIN_FOCUS_SIZE, cur.box.getSize(new THREE.Vector3()).length());
   const size = Math.max(box.getSize(new THREE.Vector3()).length(), minSize);
-  const panelOpen = document.body.classList.contains('panel-open');
-  const zoom = Math.min(viewW(panelOpen), viewH()) / (size * margin);
-  // Keep the current viewing direction when animating, ISO at start.
-  const dir = animate ? camera.position.clone().sub(controls.target).normalize() : ISO_DIR;
+  const { L, R } = freeArea(true);
+  const zoom = Math.min(R - L, innerHeight) / (size * margin);
+  dir = (dir ?? (animate ? currentDir() : ISO_DIR)).clone().normalize();
   // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
-  const distance = cur.box.getSize(new THREE.Vector3()).length() * 2;
-  const to = { target: center, pos: center.clone().addScaledVector(dir, distance), zoom };
-  if (!animate) return applyCam(to);
-  anim = { from: { target: controls.target.clone(), pos: camera.position.clone(), zoom: camera.zoom }, to, t: 0 };
+  const dist = cur.box.getSize(new THREE.Vector3()).length() * 2;
+  const to = { target: center, dir, dist, zoom };
+  if (!animate || reduceMotion) { anim = null; applyCam(to); return scheduleLabels(); }
+  const from = { target: controls.target.clone(), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom };
+  // Turn the viewing direction along the shortest arc (works even for front -> back).
+  anim = { from, to, t: 0, turn: new THREE.Quaternion().setFromUnitVectors(from.dir, dir) };
 }
+const currentDir = () => camera.position.clone().sub(controls.target).normalize();
 
-function applyCam({ target, pos, zoom }) {
+function applyCam({ target, dir, dist, zoom }) {
   controls.target.copy(target);
-  camera.position.copy(pos);
+  camera.position.copy(target).addScaledVector(dir, dist);
   camera.zoom = zoom;
   camera.updateProjectionMatrix();
 }
 
-// Usable width for the model (the article panel covers part of the screen).
-function viewW(panelOpen) {
+// The part of the screen not covered by the rail, the parts list or the
+// article: the model is centred and fitted inside it. final = where the
+// article panel will end up (it slides in), instead of where it is right now.
+function freeArea(final = false) {
+  const w = innerWidth;
+  if (w <= 800) return { L: 0, R: w };
+  const side = document.getElementById('sidebar').getBoundingClientRect();
+  const rail = document.getElementById('rail').getBoundingClientRect();
+  const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
+  const L = side.width ? side.right : rail.left + railW;
   const panel = document.getElementById('panel');
-  return window.innerWidth - (panelOpen && window.innerWidth > 800 ? panel.offsetWidth : 0);
+  const R = final ? (document.body.classList.contains('panel-open') ? w - panel.offsetWidth : w)
+                  : Math.min(w, panel.getBoundingClientRect().left);
+  return { L, R: Math.max(R, L + 100) };
 }
-function viewH() { return window.innerHeight; }
+// What the view buttons should frame: the selection, or the whole model.
+function currentBox() {
+  if (selected) return cur.parts[selected].box;
+  if (group) return boxOf(group.keys);
+  return cur.box;
+}
 
 // ---------- 7. Hover & selection ----------
 const raycaster = new THREE.Raycaster();
@@ -283,14 +321,15 @@ function paint() {
       if (m.isLine) {
         mat.color.setHex(strong ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
       } else {
-        mat.color.setHex(strong ? selColor : m.userData.baseColor);
+        const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
+        mat.color.setHex(strong ? selColor : base);
         mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
         mat.emissiveIntensity = 0.35;
       }
       // Switching transparency needs a shader rebuild, so flag it only on change.
       if (mat.transparent !== !!ghost) mat.needsUpdate = true;
       mat.transparent = !!ghost;
-      mat.opacity = ghost ? GHOST_OPACITY : 1;
+      mat.opacity = ghost ? ghostOpacity : 1;
       mat.depthWrite = !ghost;
     }
   }
@@ -298,6 +337,7 @@ function paint() {
     b.classList.toggle('active', b.dataset.key === selected));
   document.querySelectorAll('#layer-list .cat-title').forEach(a =>
     a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
+  refreshLabels();
 }
 
 // ---------- 8. URL routing ----------
@@ -320,10 +360,9 @@ function findTerm(name, taxes = TAX_IDS) {
   return null;
 }
 
-let routeId = 0;
-async function route() {
-  const me = ++routeId;
-  const segs = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
+// Read an address like the ones above: which model, and which part or group.
+function parseHash(hash) {
+  const segs = decodeURIComponent(hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   // Which model? The first part of the address, or keep the current one. A short
   // link to a part (#/Envelope/Windows) opens the model that has that part.
   let modelId = cur?.id ?? settings.default;
@@ -331,11 +370,17 @@ async function route() {
   else if (segs.length === 2 && !TAX[segs[0]] && !MODELS[modelId].layers[segs.join('/')]) {
     modelId = Object.keys(MODELS).find(id => MODELS[id].layers[segs.join('/')]) ?? modelId;
   }
-  await setModel(modelId);
-  if (me !== routeId) return; // another click arrived while the model was loading
-
   const key = segs.join('/');
   const g = TAX[segs[0]] && segs[1] ? findTerm(segs[1], [segs[0]]) : segs.length === 1 ? findTerm(segs[0]) : null;
+  return { modelId, key, g };
+}
+
+let routeId = 0;
+async function route() {
+  const me = ++routeId;
+  const { modelId, key, g } = parseHash(location.hash);
+  await setModel(modelId);
+  if (me !== routeId) return; // another click arrived while the model was loading
 
   if (cur.parts[key]) {
     // ----- one part -----
@@ -355,6 +400,7 @@ async function route() {
       crumb: `<a href="#/${cur.id}">${esc(cur.cfg.label)}</a> › ${esc(layer.label)}`,
       chips: chipsFor(key),
     });
+    decorateLinks();
   } else if (g) {
     // ----- a group: isolate every part of one system / discipline -----
     selected = null;
@@ -373,10 +419,11 @@ async function route() {
       fallback: `Parts of the model that belong to **${t.label}**.`,
       after: partList(group.keys),
     });
+    decorateLinks();
   } else {
     // ----- nothing selected: the whole model -----
     selected = group = focused = null;
-    document.body.classList.remove('panel-open');
+    document.body.classList.remove('panel-open', 'list-pinned');
     hideArticle();
     paint();
     frame(cur.box);
@@ -413,6 +460,7 @@ function setBrowseBy(tax) {
   browseBy = tax;
   try { localStorage.setItem('browseBy', tax); } catch {}
   buildSidebar();
+  updateToolbar();
   paint();
   revealSelection();
 }
@@ -470,6 +518,7 @@ function buildSidebar() {
       (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
         : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
       `<span class="count">${g.keys.length}</span>`;
+    if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hex(termColor(browseBy, g.term))}"></i>`);
     // Clicking anywhere on the row except the name folds the group.
     head.onclick = e => { if (!e.target.closest('a')) toggleGroup(div, g.term); };
     // View mode on hover: isolate every part of this group in the model.
@@ -514,33 +563,213 @@ function revealSelection() {
 }
 
 // Rail tools: show/hide the list, reset the view.
+// While an article is open the list folds away to give the model room;
+// the list button brings it back ("pinned") until the article closes.
 const toggleList = document.getElementById('toggle-list');
 toggleList.innerHTML = `${icon('list')}<span class="lbl">Parts list</span>`;
 toggleList.title = 'Show or hide the parts list';
-toggleList.onclick = () => document.body.classList.toggle('list-hidden');
+toggleList.onclick = () => {
+  const b = document.body.classList;
+  if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
+};
 const resetBtn = document.getElementById('reset');
 resetBtn.innerHTML = `${icon('home')}<span class="lbl">Reset view</span>`;
 resetBtn.title = 'Reset view';
 
-// ---------- 10. Resize + render loop ----------
+// ---------- 10. View tools: presets, X-ray, colour by group, labels ----------
+// The bar at the bottom of the model area.
+const VIEWS = [   // label, direction to look FROM (x, y, z); y is up
+  ['Axo',   ISO_DIR],
+  ['Plan',  new THREE.Vector3(0, 1, 0.0001)],
+  ['Front', new THREE.Vector3(0, 0, 1)],
+  ['Right', new THREE.Vector3(1, 0, 0)],
+  ['Back',  new THREE.Vector3(0, 0, -1)],
+  ['Left',  new THREE.Vector3(-1, 0, 0)],
+];
+const toolbar = document.getElementById('toolbar');
+const viewsEl = document.getElementById('views');
+for (const [name, dir] of VIEWS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name;
+  b.title = name === 'Axo' ? 'Axonometric view' : name === 'Plan' ? 'Plan: view from above' : `${name} elevation`;
+  b.onclick = () => frame(currentBox(), true, 1.1, dir);
+  viewsEl.appendChild(b);
+}
+
+const xray = document.getElementById('xray');
+xray.value = Math.round(ghostOpacity * 100);
+xray.oninput = () => { ghostOpacity = Math.max(0.01, xray.value / 100); save('xray', ghostOpacity); paint(); };
+
+const colourBtn = document.getElementById('colour-mode');
+colourBtn.onclick = () => { colourMode = !colourMode; save('colourMode', colourMode); updateToolbar(); paint(); };
+const labelsBtn = document.getElementById('labels-toggle');
+labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
+
+// Button states, the colour legend, and colour dots next to the group titles.
+function updateToolbar() {
+  colourBtn.innerHTML = `${icon('palette')}<span>Colour by ${esc(TAX[browseBy].label.toLowerCase())}</span>`;
+  colourBtn.classList.toggle('on', colourMode);
+  colourBtn.setAttribute('aria-pressed', colourMode);
+  labelsBtn.innerHTML = `${icon('tag')}<span>Labels</span>`;
+  labelsBtn.classList.toggle('on', labelsOn);
+  labelsBtn.setAttribute('aria-pressed', labelsOn);
+  document.body.classList.toggle('colour-mode', colourMode);
+  const legend = document.getElementById('legend');
+  if (!colourMode || !cur) { legend.hidden = true; return; }
+  const used = Object.keys(TAX[browseBy].terms).filter(t => Object.keys(cur.parts).some(k => termsOf(k, browseBy)[0] === t));
+  legend.innerHTML = used.map(t => `<span><i style="background:${hex(termColor(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
+  legend.hidden = !used.length;
+}
+
+// ---------- 11. Labels pinned to parts ----------
+// Up to MAX_LABELS name tags, each pinned to a visible point of its part.
+// The pin points are worked out when the camera stops moving; while it moves,
+// the tags simply follow those points.
+const MAX_LABELS = 8;
+const labelsEl = document.getElementById('labels');
+let anchors = [];          // [{ key, point: Vector3, el }]
+let labelTimer = null;
+function scheduleLabels() { clearTimeout(labelTimer); labelTimer = setTimeout(placeLabels, 150); }
+// After a repaint, only redo the tags if a different set of parts is shown
+// (redoing them on every hover would make them flicker).
+let labelSig = '';
+function refreshLabels() {
+  const sig = labelKeys().join('|') + colourMode;
+  if (sig !== labelSig) { labelSig = sig; scheduleLabels(); }
+}
+controls.addEventListener('end', scheduleLabels);
+
+function labelKeys() {
+  if (!cur || !labelsOn) return [];
+  const sel = preview ?? selectedKeys();
+  return [...(sel ?? Object.keys(cur.parts))].slice(0, MAX_LABELS);
+}
+
+function placeLabels() {
+  if (anim) return scheduleLabels(); // wait until the camera has arrived
+  labelsEl.innerHTML = '';
+  anchors = [];
+  const keys = labelKeys();
+  if (!keys.length) return;
+  camera.updateMatrixWorld();
+  const visible = new Set(keys);
+  const sel = preview ?? selectedKeys();
+  const targets = Object.entries(cur.parts).filter(([k]) => !sel || sel.has(k)).flatMap(([, p]) => p.meshes);
+  const { L, R } = freeArea();
+  const ndc = new THREE.Vector3();
+  for (const key of keys) {
+    const p = cur.parts[key];
+    // Try a few surfaces of the part; keep the first point that is on screen
+    // and not hidden behind another part.
+    const step = Math.max(1, Math.floor(p.meshes.length / 12));
+    let point = null;
+    for (let i = 0; i < p.meshes.length && !point; i += step) {
+      const m = p.meshes[i];
+      m.userData.center ??= new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+      ndc.copy(m.userData.center).project(camera);
+      const sx = (ndc.x + 1) / 2 * innerWidth, sy = (1 - ndc.y) / 2 * innerHeight;
+      if (sx < L + 20 || sx > R - 60 || sy < 20 || sy > innerHeight - 90) continue;
+      raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
+      const hit = raycaster.intersectObjects(targets, false)[0];
+      if (hit && hit.object.userData.key === key) point = hit.point.clone();
+    }
+    if (!point) continue;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'label';
+    const c = colourMode && partColor(key);
+    el.innerHTML = `<i${c ? ` style="background:${hex(c)}"` : ''}></i>${esc(labelOf(key))}`;
+    el.onclick = () => (location.hash = partHash(key));
+    el.onmouseenter = () => { hovered = key; paint(); };
+    el.onmouseleave = () => { hovered = null; paint(); };
+    labelsEl.appendChild(el);
+    anchors.push({ key, point, el });
+  }
+  moveLabels();
+}
+
+// Every frame: put each tag at its pin point, nudging tags that would overlap.
+function moveLabels() {
+  if (!anchors.length) return;
+  const v = new THREE.Vector3();
+  const placed = [];
+  const items = anchors.map(a => {
+    v.copy(a.point).project(camera);
+    return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
+  }).sort((p, q) => p.y - q.y);
+  for (const it of items) {
+    const w = it.a.el.offsetWidth || 80, h = 24;
+    let y = it.y - h - 8;
+    for (const r of placed) if (it.x < r.x + r.w && it.x + w > r.x && y < r.y + h && y + h > r.y) y = r.y + h + 2;
+    placed.push({ x: it.x, y, w });
+    it.a.el.style.transform = `translate(${it.x - 6}px, ${y}px)`;
+    it.a.el.style.setProperty('--stem', `${Math.max(8, it.y - y - h)}px`);
+  }
+}
+
+// ---------- 12. Links in articles that point at the model ----------
+// A link like [the landing](#/detail-stair/Stair/Landing) highlights that part
+// while the mouse is over it, and zooms to it when clicked.
+function decorateLinks() {
+  document.querySelectorAll('#article a[href^="#/"]:not(.chip)').forEach(a => {
+    const r = parseHash(a.getAttribute('href'));
+    if (r.modelId === cur.id && (cur.parts[r.key] || r.g)) a.classList.add('model-link');
+  });
+}
+const articleEl = document.getElementById('article');
+articleEl.addEventListener('mouseover', e => {
+  const a = e.target.closest('a.model-link');
+  if (!a) return;
+  const r = parseHash(a.getAttribute('href'));
+  if (cur.parts[r.key]) hovered = r.key; else if (r.g) preview = keysIn(r.g.tax, r.g.term);
+  paint();
+});
+articleEl.addEventListener('mouseout', e => {
+  if (!e.target.closest('a.model-link')) return;
+  hovered = null; preview = null; paint();
+});
+
+// ---------- 13. Welcome card (first visit only) ----------
+const welcome = document.getElementById('welcome');
+welcome.querySelector('.tips').innerHTML = [
+  ['rotate', 'Drag to rotate the model'],
+  ['zoom', 'Scroll or pinch to zoom'],
+  ['pointer', 'Click any part to read about it'],
+  ['layers', 'Hover a group in the list to isolate it'],
+].map(([i, t]) => `<li>${icon(i)}<span>${t}</span></li>`).join('');
+function closeWelcome() { welcome.hidden = true; save('welcomed', true); }
+document.getElementById('welcome-ok').onclick = closeWelcome;
+renderer.domElement.addEventListener('pointerdown', () => !welcome.hidden && closeWelcome());
+document.querySelector('.rail-brand').onclick = () => (welcome.hidden = false);
+welcome.hidden = saved('welcomed', false);
+
+// Keyboard: "/" jumps to search; Escape closes the welcome card.
+window.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); document.getElementById('search').focus(); }
+  if (e.key === 'Escape' && !welcome.hidden) closeWelcome();
+});
+
+// ---------- 14. Resize + render loop ----------
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   updateFrustum();
+  scheduleLabels();
 }
 function updateFrustum() {
   const w = innerWidth, h = innerHeight;
   // Ortho frustum in pixels, so camera.zoom = pixels per metre.
   camera.left = -w / 2; camera.right = w / 2;
   camera.top = h / 2; camera.bottom = -h / 2;
-  // Shift the view left when the panel is open so the model stays centred
-  // in the visible area.
-  // Uses the panel's live position, so the shift follows its slide animation.
-  const panelLeft = document.getElementById('panel').getBoundingClientRect().left;
-  const visibleW = innerWidth > 800 ? Math.min(w, panelLeft) : w;
-  const shift = (w - visibleW) / 2;
+  // Centre the model in the free part of the screen (between the list and the
+  // article). Uses the panel's live position, so it follows its slide animation.
+  const { L, R } = freeArea();
+  const shift = w / 2 - (L + R) / 2;
   // (Three.js divides the frustum width by zoom but not its centre, hence / zoom.)
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
   camera.updateProjectionMatrix();
+  // The view bar and legend sit centred under the model.
+  toolbar.style.left = document.getElementById('legend').style.left = `${(L + R) / 2}px`;
 }
 window.addEventListener('resize', resize);
 resize();
@@ -554,16 +783,18 @@ renderer.setAnimationLoop(() => {
     const k = 1 - Math.pow(1 - anim.t, 3);             // ease-out
     applyCam({
       target: anim.from.target.clone().lerp(anim.to.target, k),
-      pos: anim.from.pos.clone().lerp(anim.to.pos, k),
+      dir: anim.from.dir.clone().applyQuaternion(new THREE.Quaternion().slerp(anim.turn, k)),
+      dist: THREE.MathUtils.lerp(anim.from.dist, anim.to.dist, k),
       zoom: THREE.MathUtils.lerp(anim.from.zoom, anim.to.zoom, k),
     });
-    if (anim.t >= 1) anim = null;
+    if (anim.t >= 1) { anim = null; scheduleLabels(); }
   }
   controls.update();
   renderer.render(scene, camera);
+  moveLabels();
 });
 
-// ---------- 11. Start ----------
+// ---------- 15. Start ----------
 await route();
 
 // Search box: every part of every model, plus the group overviews.

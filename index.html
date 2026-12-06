@@ -30,7 +30,7 @@
        titles. Top: the models; middle: the "Browse by" lists; bottom: tools.
        Filled in by js/main.js from content/models.json and taxonomies.json. -->
   <nav id="rail" aria-label="Models and views">
-    <div class="rail-brand"><span class="mark">BA</span><span class="lbl">Building Anatomy</span></div>
+    <button class="rail-brand" type="button" title="About this site · how to use it"><span class="mark">BA</span><span class="lbl">Building Anatomy</span></button>
     <div class="rail-title lbl">Model</div>
     <div id="model-switch" class="rail-group"></div>
     <div class="rail-title lbl">Browse by</div>
@@ -48,10 +48,32 @@
       <p class="hint" id="side-sub">Drag to orbit · scroll to zoom · click a part</p>
     </div>
     <!-- Search: type a part name, a standard (SI 2378) or any word -->
-    <input id="search" type="search" placeholder="Search parts, articles, standards…" autocomplete="off" aria-label="Search">
+    <input id="search" type="search" placeholder="Search parts, articles…  ( / )" autocomplete="off" aria-label="Search">
     <ul id="search-results"></ul>
     <nav id="layer-list"><!-- filled in by js/main.js --></nav>
   </aside>
+
+  <!-- Name tags pinned to parts of the model (filled in by js/main.js) -->
+  <div id="labels" aria-hidden="true"></div>
+
+  <!-- Bottom: view buttons (plan, elevations), X-ray slider, colour and label switches -->
+  <div id="legend" hidden></div>
+  <div id="toolbar" role="toolbar" aria-label="View">
+    <div id="views" class="tb-group"></div>
+    <label class="tb-slider" title="How visible the rest of the model stays when something is isolated">
+      <span>X-ray</span><input id="xray" type="range" min="1" max="60" aria-label="X-ray: visibility of the rest of the model">
+    </label>
+    <button id="colour-mode" type="button" title="Colour every part by its group"></button>
+    <button id="labels-toggle" type="button" title="Show names on the model"></button>
+  </div>
+
+  <!-- First visit: how to use the site. Reopened by the BA logo. -->
+  <div id="welcome" hidden role="dialog" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">Explore the building</h2>
+    <p>Learn how a building works by taking it apart: every part links to a short article.</p>
+    <ul class="tips"></ul>
+    <button id="welcome-ok" type="button">Start exploring</button>
+  </div>
 
   <!-- Small label that follows the mouse when hovering a part -->
   <div id="tooltip" hidden></div>
