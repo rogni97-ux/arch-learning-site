@@ -26,32 +26,67 @@
   <!-- The 3D view fills the whole window -->
   <div id="viewer"></div>
 
-  <!-- Far left: a narrow column of icons. Hovering it widens it to show the
-       titles. Top: the models; middle: the "Browse by" lists; bottom: tools.
-       Filled in by js/main.js from content/models.json and taxonomies.json. -->
+  <!-- Interface text is filled in by js/i18n.js in the chosen language
+       (data-i18n="key"); the English below is only a fallback. -->
+
+  <!-- A narrow column of icons on the left (on the right in Hebrew). Hovering
+       it widens it to show the titles. Top: the models; middle: the "Browse by"
+       lists; bottom: tools. Filled in by js/main.js from content/models.json
+       and taxonomies.json. -->
   <nav id="rail" aria-label="Models and views">
-    <div class="rail-brand"><span class="mark">BA</span><span class="lbl">Building Anatomy</span></div>
-    <div class="rail-title lbl">Model</div>
+    <button class="rail-brand" type="button" data-i18n-title="about"><span class="mark">BA</span><span class="lbl" data-i18n="brand">Building Anatomy</span></button>
+    <div class="rail-title lbl" data-i18n="model">Model</div>
     <div id="model-switch" class="rail-group"></div>
-    <div class="rail-title lbl">Browse by</div>
+    <div class="rail-title lbl" data-i18n="browseBy">Browse by</div>
     <div id="browse-by" class="rail-group"></div>
     <div class="rail-group rail-bottom">
       <button id="toggle-list" type="button"></button>
       <button id="reset" type="button"></button>
+      <button id="lang" type="button"></button>
     </div>
   </nav>
 
   <!-- Next to it: search and the grouped list of parts (each group folds open) -->
   <aside id="sidebar">
     <div class="side-head">
-      <h1 id="side-title">Building Anatomy</h1>
-      <p class="hint" id="side-sub">Drag to orbit · scroll to zoom · click a part</p>
+      <h1 id="side-title" data-i18n="brand">Building Anatomy</h1>
+      <p class="hint" id="side-sub" data-i18n="hint">Drag to orbit · scroll to zoom · click a part</p>
     </div>
     <!-- Search: type a part name, a standard (SI 2378) or any word -->
-    <input id="search" type="search" placeholder="Search parts, articles, standards…" autocomplete="off" aria-label="Search">
+    <input id="search" type="search" data-i18n-placeholder="search" data-i18n-aria="search" autocomplete="off">
     <ul id="search-results"></ul>
     <nav id="layer-list"><!-- filled in by js/main.js --></nav>
   </aside>
+
+  <!-- Name tags pinned to parts of the model (filled in by js/main.js) -->
+  <div id="labels" aria-hidden="true"></div>
+
+  <!-- Bottom: X-ray slider, colour / label switches and the section cut tool.
+       (The view cube in the top corner is drawn by js/viewcube.js.) -->
+  <div id="legend" hidden></div>
+  <div id="model-menu" role="menu" hidden></div>
+  <nav id="lod" data-i18n-aria="scaleLadder"></nav>
+  <div id="section-bar" hidden>
+    <div class="tb-group" id="cut-axis"></div>
+    <input id="cut-pos" type="range" min="0" max="1000" value="500" data-i18n-aria="cutPosition">
+    <button id="cut-flip" type="button" data-i18n-title="cutFlipTip"></button>
+  </div>
+  <div id="toolbar" role="toolbar" aria-label="View">
+    <label class="tb-slider" data-i18n-title="xrayTip">
+      <span data-i18n="xray">X-ray</span><input id="xray" type="range" min="1" max="60" data-i18n-aria="xrayTip">
+    </label>
+    <button id="colour-mode" type="button" data-i18n-title="colourTip"></button>
+    <button id="labels-toggle" type="button" data-i18n-title="labelsTip"></button>
+    <button id="section-toggle" type="button" data-i18n-title="sectionTip"></button>
+  </div>
+
+  <!-- First visit: how to use the site. Reopened by the BA logo. -->
+  <div id="welcome" hidden role="dialog" aria-labelledby="welcome-title">
+    <h2 id="welcome-title" data-i18n="welcomeTitle">Explore the building</h2>
+    <p data-i18n="welcomeText"></p>
+    <ul class="tips"></ul>
+    <button id="welcome-ok" type="button" data-i18n="welcomeOk">Start exploring</button>
+  </div>
 
   <!-- Small label that follows the mouse when hovering a part -->
   <div id="tooltip" hidden></div>
@@ -63,7 +98,7 @@
 
   <!-- Right: the article panel slides in when something is selected -->
   <article id="panel" aria-hidden="true">
-    <button id="close" type="button" aria-label="Close article">×</button>
+    <button id="close" type="button" data-i18n-aria="close" aria-label="Close article">×</button>
     <div id="article"><!-- article HTML goes here --></div>
   </article>
 

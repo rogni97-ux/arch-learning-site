@@ -2,6 +2,7 @@
 //  articles.js — loads a Markdown article and shows it in the panel
 // =============================================================
 import { marked } from 'marked';
+import { t, lang } from './i18n.js';
 
 const panel = document.getElementById('panel');
 const box = document.getElementById('article');
@@ -31,10 +32,10 @@ export function parseFrontMatter(text) {
 //   chips    : system / discipline links under the title (HTML)
 //   fallback : text shown when the article file does not exist yet
 //   after    : extra HTML added at the end (e.g. a list of parts)
-export async function showArticle({ file, title = '', crumb = '', chips = '', fallback = '*This article has not been written yet.*', after = '' }) {
-  const res = file ? await fetch(`content/articles/${file}.md`) : null;
-  const text = res?.ok ? await res.text() : `---\ntitle: ${title}\n---\n${fallback}`;
-  const { meta, body } = parseFrontMatter(text);
+export async function showArticle({ file, title = '', crumb = '', chips = '', fallback = t('notWritten'), after = '' }) {
+  const { text, translated } = file ? await loadArticle(file) : { text: null, translated: true };
+  const { meta, body } = parseFrontMatter(text ?? `---\ntitle: ${title}\n---\n${fallback}`);
+  const note = text && !translated ? `<p class="muted">${marked.parseInline(t('notTranslated'))}</p>` : '';
 
   // Standards tags, e.g. "SI 5281, LEED" -> small pills
   const tags = (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean)
@@ -44,7 +45,8 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
     <div class="crumb">${crumb}</div>
     <h1>${meta.title || title || file}</h1>
     ${chips}
-    ${meta.status === 'draft' ? '<div class="draft">Draft — content not yet reviewed</div>' : ''}
+    ${meta.status === 'draft' ? `<div class="draft">${t('draft')}</div>` : ''}
+    ${note}
     ${tags ? `<div class="tags">${tags}</div>` : ''}
     ${marked.parse(body)}
     ${after}`;
@@ -68,6 +70,17 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
 
   panel.scrollTop = 0;
   panel.setAttribute('aria-hidden', 'false');
+}
+
+// Read an article in the current language: content/articles/he/<file>.md for
+// Hebrew, falling back to the English file (with a note) if not translated yet.
+export async function loadArticle(file) {
+  if (lang !== 'en') {
+    const res = await fetch(`content/articles/${lang}/${file}.md`);
+    if (res.ok) return { text: await res.text(), translated: true };
+  }
+  const res = await fetch(`content/articles/${file}.md`);
+  return { text: res.ok ? await res.text() : null, translated: lang === 'en' };
 }
 
 export function hideArticle() {

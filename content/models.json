@@ -1,67 +1,867 @@
 {
-  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md.",
-
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md. 'level' puts a model under one of the 'levels' (City, Building, Floor, Detail); the rail shows one button per level, with a menu when a level has more than one model. The zoom buttons move between levels in this order.",
   "default": "building",
-
-  "models": {
-    "building": {
-      "label": "Residential building",
-      "icon": "building",
-      "scale": "Building",
-      "file": "model/building.glb",
-      "layers": {
-        "Circulation/Stairs":  { "label": "Stairs",             "article": "stairs",
-                                 "systems": ["Circulation"],               "disciplines": ["Architecture", "Fire-safety", "Structural-engineering"] },
-        "Circulation/Floors":  { "label": "Floor slabs",        "article": "floor-slabs",
-                                 "systems": ["Structure", "Circulation"],  "disciplines": ["Structural-engineering", "Building-physics"] },
-        "Circulation/Balcony": { "label": "Balconies",          "article": "balconies",
-                                 "systems": ["Circulation", "Envelope"],   "disciplines": ["Architecture", "Structural-engineering"] },
-        "Construction/Walls":  { "label": "Load-bearing walls", "article": "load-bearing-walls",
-                                 "systems": ["Structure"],                 "disciplines": ["Structural-engineering"] },
-        "Envelope/Windows":    { "label": "Windows",            "article": "windows", "material": "glass",
-                                 "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] },
-        "Envelope/Walls":      { "label": "Stone cladding",     "article": "stone-cladding",
-                                 "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] }
-      }
+  "levels": {
+    "city": {
+      "label": "City",
+      "label_he": "עיר",
+      "icon": "city"
     },
-
+    "building": {
+      "label": "Building",
+      "label_he": "בניין",
+      "icon": "building"
+    },
+    "floor": {
+      "label": "Floor",
+      "label_he": "קומה",
+      "icon": "floor"
+    },
+    "detail": {
+      "label": "Detail",
+      "label_he": "פרט",
+      "icon": "detail"
+    }
+  },
+  "models": {
     "city-block": {
       "label": "City block",
+      "label_he": "בלוק עירוני",
       "icon": "city",
-      "scale": "District",
       "placeholder": true,
       "file": "model/city-block.glb",
       "layers": {
-        "Site/Ground":            { "label": "Ground",               "article": "ground",
-                                    "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
-        "Infrastructure/Streets": { "label": "Streets",              "article": "streets",
-                                    "systems": ["Infrastructure", "Circulation"],  "disciplines": ["Transportation", "Urban-planning"] },
-        "Buildings/Residential":  { "label": "Residential buildings", "article": "residential-buildings",
-                                    "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
-        "Buildings/Public":       { "label": "Public building",      "article": "public-buildings",
-                                    "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
-        "Landscape/Park":         { "label": "Park",                 "article": "parks",
-                                    "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
-        "Landscape/Trees":        { "label": "Trees",                "article": "street-trees",
-                                    "systems": ["Open-space"],                     "disciplines": ["Landscape"] }
+        "Site/Ground": {
+          "label": "Ground",
+          "label_he": "קרקע",
+          "article": "ground",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape",
+            "Urban-planning"
+          ]
+        },
+        "Infrastructure/Streets": {
+          "label": "Streets",
+          "label_he": "רחובות",
+          "article": "streets",
+          "systems": [
+            "Infrastructure",
+            "Circulation"
+          ],
+          "disciplines": [
+            "Transportation",
+            "Urban-planning"
+          ]
+        },
+        "Buildings/Residential": {
+          "label": "Residential buildings",
+          "label_he": "בנייני מגורים",
+          "article": "residential-buildings",
+          "systems": [
+            "Urban-fabric"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Urban-planning"
+          ]
+        },
+        "Buildings/Public": {
+          "label": "Public building",
+          "label_he": "מבנה ציבור",
+          "article": "public-buildings",
+          "systems": [
+            "Urban-fabric"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Urban-planning"
+          ]
+        },
+        "Landscape/Park": {
+          "label": "Park",
+          "label_he": "פארק",
+          "article": "parks",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape",
+            "Urban-planning"
+          ]
+        },
+        "Landscape/Trees": {
+          "label": "Trees",
+          "label_he": "עצים",
+          "article": "street-trees",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        }
+      },
+      "level": "city"
+    },
+    "building-tower": {
+      "label": "Tower",
+      "label_he": "מגדל",
+      "note": "24 floors",
+      "note_he": "24 קומות",
+      "level": "building",
+      "icon": "tower",
+      "placeholder": true,
+      "file": "model/building-tower.glb",
+      "layers": {
+        "Structure/Core": {
+          "label": "Concrete core",
+          "label_he": "גרעין בטון",
+          "article": "core",
+          "systems": [
+            "Structure",
+            "Circulation"
+          ],
+          "disciplines": [
+            "Structural-engineering",
+            "Fire-safety"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Columns": {
+          "label": "Columns",
+          "label_he": "עמודים",
+          "article": "columns",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Curtain-wall": {
+          "label": "Curtain wall",
+          "label_he": "קיר מסך",
+          "article": "curtain-wall",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ],
+          "material": "glass"
+        },
+        "Technical/Roof-plant": {
+          "label": "Roof plant",
+          "label_he": "מערכות על הגג",
+          "article": "roof-plant",
+          "systems": [
+            "Technical"
+          ],
+          "disciplines": [
+            "Electricity",
+            "Plumbing"
+          ]
+        }
       }
     },
-
+    "building": {
+      "label": "Medium-rise",
+      "label_he": "בינוני",
+      "icon": "building",
+      "file": "model/building.glb",
+      "layers": {
+        "Circulation/Stairs": {
+          "label": "Stairs",
+          "label_he": "מדרגות",
+          "article": "stairs",
+          "systems": [
+            "Circulation"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Fire-safety",
+            "Structural-engineering"
+          ]
+        },
+        "Circulation/Floors": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure",
+            "Circulation"
+          ],
+          "disciplines": [
+            "Structural-engineering",
+            "Building-physics"
+          ]
+        },
+        "Circulation/Balcony": {
+          "label": "Balconies",
+          "label_he": "מרפסות",
+          "article": "balconies",
+          "systems": [
+            "Circulation",
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Structural-engineering"
+          ]
+        },
+        "Construction/Walls": {
+          "label": "Load-bearing walls",
+          "label_he": "קירות נושאים",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Windows": {
+          "label": "Windows",
+          "label_he": "חלונות",
+          "article": "windows",
+          "material": "glass",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Walls": {
+          "label": "Stone cladding",
+          "label_he": "חיפוי אבן",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        }
+      },
+      "note": "Residential, 8 floors",
+      "note_he": "מגורים, 8 קומות",
+      "level": "building"
+    },
+    "building-small": {
+      "label": "Small house",
+      "label_he": "בית פרטי",
+      "note": "Private, 2 floors",
+      "note_he": "פרטי, 2 קומות",
+      "level": "building",
+      "icon": "house",
+      "placeholder": true,
+      "file": "model/building-small.glb",
+      "layers": {
+        "Structure/Walls": {
+          "label": "Walls",
+          "label_he": "קירות",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure",
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Roof": {
+          "label": "Pitched roof",
+          "label_he": "גג רעפים",
+          "article": "pitched-roof",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Windows": {
+          "label": "Windows",
+          "label_he": "חלונות",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ],
+          "material": "glass"
+        },
+        "Site/Garden": {
+          "label": "Garden",
+          "label_he": "גינה",
+          "article": "gardens",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Site/Fence": {
+          "label": "Fence",
+          "label_he": "גדר",
+          "article": "fences",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape",
+            "Architecture"
+          ]
+        }
+      }
+    },
+    "building-public": {
+      "label": "Public building",
+      "label_he": "מבנה ציבור",
+      "note": "Library / community centre",
+      "note_he": "ספרייה / מתנ\"ס",
+      "level": "building",
+      "icon": "public",
+      "placeholder": true,
+      "file": "model/building-public.glb",
+      "layers": {
+        "Structure/Columns": {
+          "label": "Colonnade",
+          "label_he": "קולונדה",
+          "article": "columns",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering",
+            "Architecture"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Roof": {
+          "label": "Deep roof",
+          "label_he": "גג בולט",
+          "article": "roofs",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Glazing": {
+          "label": "Glazing",
+          "label_he": "זיגוג",
+          "article": "curtain-wall",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ],
+          "material": "glass"
+        },
+        "Interior/Hall": {
+          "label": "Auditorium",
+          "label_he": "אולם",
+          "article": "auditoriums",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Fire-safety"
+          ]
+        },
+        "Circulation/Ramp": {
+          "label": "Ramp",
+          "label_he": "רמפה",
+          "article": "ramps",
+          "systems": [
+            "Circulation"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Fire-safety"
+          ]
+        },
+        "Site/Plaza": {
+          "label": "Plaza",
+          "label_he": "רחבה",
+          "article": "plazas",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape",
+            "Urban-planning"
+          ]
+        }
+      }
+    },
+    "floor-typical": {
+      "label": "Typical floor",
+      "label_he": "קומה טיפוסית",
+      "note": "Two flats around a core",
+      "note_he": "שתי דירות סביב גרעין",
+      "level": "floor",
+      "icon": "floor",
+      "placeholder": true,
+      "file": "model/floor-typical.glb",
+      "layers": {
+        "Structure/Slab": {
+          "label": "Floor slab",
+          "label_he": "תקרה",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Walls": {
+          "label": "Outer walls",
+          "label_he": "קירות חוץ",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure",
+            "Envelope"
+          ],
+          "disciplines": [
+            "Structural-engineering",
+            "Architecture"
+          ]
+        },
+        "Envelope/Windows": {
+          "label": "Windows",
+          "label_he": "חלונות",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ],
+          "material": "glass"
+        },
+        "Circulation/Core": {
+          "label": "Stair and lift core",
+          "label_he": "גרעין מדרגות ומעלית",
+          "article": "core",
+          "systems": [
+            "Circulation",
+            "Structure"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Fire-safety"
+          ]
+        },
+        "Interior/Partitions": {
+          "label": "Partitions",
+          "label_he": "קירות פנים",
+          "article": "partitions",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Furniture": {
+          "label": "Furniture",
+          "label_he": "ריהוט",
+          "article": "furniture",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        }
+      }
+    },
+    "detail-facade": {
+      "label": "Facade",
+      "label_he": "חזית",
+      "note": "Stone wall section",
+      "note_he": "חתך קיר אבן",
+      "level": "detail",
+      "icon": "facade",
+      "placeholder": true,
+      "file": "model/detail-facade.glb",
+      "layers": {
+        "Structure/Concrete-wall": {
+          "label": "Concrete wall",
+          "label_he": "קיר בטון",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Slab-edge": {
+          "label": "Slab edge",
+          "label_he": "שפת תקרה",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Insulation": {
+          "label": "Thermal insulation",
+          "label_he": "בידוד תרמי",
+          "article": "insulation",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Stone": {
+          "label": "Stone cladding",
+          "label_he": "חיפוי אבן",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Anchors": {
+          "label": "Steel anchors",
+          "label_he": "עוגנים",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope",
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Window": {
+          "label": "Window frame",
+          "label_he": "מסגרת חלון",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Glass": {
+          "label": "Glass",
+          "label_he": "זכוכית",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ],
+          "material": "glass"
+        }
+      }
+    },
     "detail-stair": {
-      "label": "Stair detail",
-      "icon": "detail",
-      "scale": "Detail",
+      "label": "Stairs",
+      "label_he": "מדרגות",
+      "icon": "stairs",
       "placeholder": true,
       "file": "model/detail-stair.glb",
       "layers": {
-        "Stair/Steps":     { "label": "Steps and waist", "article": "stairs",
-                             "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering", "Fire-safety"] },
-        "Stair/Landing":   { "label": "Landing",         "article": "stairs",
-                             "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering"] },
-        "Stair/Handrail":  { "label": "Handrail",        "article": "stairs",
-                             "systems": ["Circulation"],              "disciplines": ["Architecture", "Fire-safety"] },
-        "Structure/Slabs": { "label": "Floor slabs",     "article": "floor-slabs",
-                             "systems": ["Structure", "Circulation"], "disciplines": ["Structural-engineering", "Building-physics"] }
+        "Stair/Steps": {
+          "label": "Steps and waist",
+          "label_he": "מדרגות ולוח נושא",
+          "article": "stairs",
+          "systems": [
+            "Circulation",
+            "Structure"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Structural-engineering",
+            "Fire-safety"
+          ]
+        },
+        "Stair/Landing": {
+          "label": "Landing",
+          "label_he": "משטח",
+          "article": "stairs",
+          "systems": [
+            "Circulation",
+            "Structure"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Structural-engineering"
+          ]
+        },
+        "Stair/Handrail": {
+          "label": "Handrail",
+          "label_he": "מאחז יד",
+          "article": "stairs",
+          "systems": [
+            "Circulation"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Fire-safety"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure",
+            "Circulation"
+          ],
+          "disciplines": [
+            "Structural-engineering",
+            "Building-physics"
+          ]
+        }
+      },
+      "level": "detail"
+    },
+    "detail-furniture": {
+      "label": "Furniture",
+      "label_he": "ריהוט",
+      "note": "Kitchen",
+      "note_he": "מטבח",
+      "level": "detail",
+      "icon": "furniture",
+      "placeholder": true,
+      "file": "model/detail-furniture.glb",
+      "layers": {
+        "Room/Shell": {
+          "label": "Floor and wall",
+          "label_he": "רצפה וקיר",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ],
+          "article": "kitchens"
+        },
+        "Interior/Base-cabinets": {
+          "label": "Base cabinets",
+          "label_he": "ארונות תחתונים",
+          "article": "kitchens",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Wall-cabinets": {
+          "label": "Wall cabinets",
+          "label_he": "ארונות עליונים",
+          "article": "kitchens",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Worktop": {
+          "label": "Worktop",
+          "label_he": "משטח עבודה",
+          "article": "kitchens",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Technical/Sink-and-hood": {
+          "label": "Sink and hood",
+          "label_he": "כיור ומנדף",
+          "article": "kitchens",
+          "systems": [
+            "Technical"
+          ],
+          "disciplines": [
+            "Plumbing",
+            "Electricity"
+          ]
+        },
+        "Interior/Table": {
+          "label": "Table",
+          "label_he": "שולחן",
+          "article": "furniture",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Chairs": {
+          "label": "Chairs",
+          "label_he": "כיסאות",
+          "article": "furniture",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        }
+      }
+    },
+    "detail-landscape": {
+      "label": "Landscape",
+      "label_he": "נוף",
+      "note": "Street edge",
+      "note_he": "שפת רחוב",
+      "level": "detail",
+      "icon": "landscape",
+      "placeholder": true,
+      "file": "model/detail-landscape.glb",
+      "layers": {
+        "Site/Soil": {
+          "label": "Soil",
+          "label_he": "קרקע",
+          "article": "ground",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Landscape/Paving": {
+          "label": "Paving",
+          "label_he": "ריצוף",
+          "article": "paving",
+          "systems": [
+            "Open-space",
+            "Circulation"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Infrastructure/Kerb": {
+          "label": "Kerb",
+          "label_he": "אבן שפה",
+          "article": "streets",
+          "systems": [
+            "Infrastructure"
+          ],
+          "disciplines": [
+            "Transportation"
+          ]
+        },
+        "Infrastructure/Drainage": {
+          "label": "Drainage channel",
+          "label_he": "תעלת ניקוז",
+          "article": "drainage",
+          "systems": [
+            "Infrastructure"
+          ],
+          "disciplines": [
+            "Plumbing",
+            "Landscape"
+          ]
+        },
+        "Landscape/Planter": {
+          "label": "Tree pit",
+          "label_he": "בור עץ",
+          "article": "street-trees",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Landscape/Tree": {
+          "label": "Tree",
+          "label_he": "עץ",
+          "article": "street-trees",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Landscape/Bench": {
+          "label": "Bench",
+          "label_he": "ספסל",
+          "article": "street-furniture",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        }
       }
     }
   }

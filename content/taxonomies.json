@@ -1,34 +1,34 @@
 {
-  "_help": "The ways the site can group model parts. Each taxonomy (systems, disciplines…) is a list of terms. A term can have an overview 'article' (file name in content/articles, without .md). 'aliases' are old names that still work in links. Order here = order in the sidebar. Parts choose their terms in content/models.json.",
+  "_help": "The ways the site can group model parts. Each taxonomy (systems, disciplines…) is a list of terms. A term can have an overview 'article' (file name in content/articles, without .md). 'label_he' is the Hebrew name. 'aliases' are old names that still work in links. Order here = order in the sidebar. Parts choose their terms in content/models.json.",
 
   "systems": {
-    "label": "System",
+    "label": "System", "label_he": "מערכת",
     "icon": "layers",
     "terms": {
-      "Structure":      { "label": "Structure",      "article": "structure", "aliases": ["Construction"] },
-      "Envelope":       { "label": "Envelope",       "article": "envelope" },
-      "Circulation":    { "label": "Circulation",    "article": "circulation" },
-      "Interior":       { "label": "Interior" },
-      "Technical":      { "label": "Technical" },
-      "Urban-fabric":   { "label": "Urban fabric" },
-      "Open-space":     { "label": "Open space" },
-      "Infrastructure": { "label": "Infrastructure" }
+      "Structure":      { "label": "Structure", "label_he": "שלד",      "article": "structure", "aliases": ["Construction"] },
+      "Envelope":       { "label": "Envelope", "label_he": "מעטפת",       "article": "envelope" },
+      "Circulation":    { "label": "Circulation", "label_he": "תנועה",    "article": "circulation" },
+      "Interior":       { "label": "Interior", "label_he": "פנים" },
+      "Technical":      { "label": "Technical", "label_he": "מערכות טכניות" },
+      "Urban-fabric":   { "label": "Urban fabric", "label_he": "מרקם עירוני" },
+      "Open-space":     { "label": "Open space", "label_he": "שטח פתוח" },
+      "Infrastructure": { "label": "Infrastructure", "label_he": "תשתיות" }
     }
   },
 
   "disciplines": {
-    "label": "Discipline",
+    "label": "Discipline", "label_he": "תחום",
     "icon": "helmet",
     "terms": {
-      "Architecture":           { "label": "Architecture" },
-      "Structural-engineering": { "label": "Structural engineering" },
-      "Fire-safety":            { "label": "Fire safety" },
-      "Building-physics":       { "label": "Building physics" },
-      "Plumbing":               { "label": "Plumbing" },
-      "Electricity":            { "label": "Electricity" },
-      "Landscape":              { "label": "Landscape" },
-      "Urban-planning":         { "label": "Urban planning" },
-      "Transportation":         { "label": "Transportation" }
+      "Architecture":           { "label": "Architecture", "label_he": "אדריכלות" },
+      "Structural-engineering": { "label": "Structural engineering", "label_he": "הנדסת מבנים" },
+      "Fire-safety":            { "label": "Fire safety", "label_he": "בטיחות אש" },
+      "Building-physics":       { "label": "Building physics", "label_he": "פיזיקה של הבניין" },
+      "Plumbing":               { "label": "Plumbing", "label_he": "אינסטלציה" },
+      "Electricity":            { "label": "Electricity", "label_he": "חשמל" },
+      "Landscape":              { "label": "Landscape", "label_he": "אדריכלות נוף" },
+      "Urban-planning":         { "label": "Urban planning", "label_he": "תכנון עירוני" },
+      "Transportation":         { "label": "Transportation", "label_he": "תחבורה" }
     }
   }
 }

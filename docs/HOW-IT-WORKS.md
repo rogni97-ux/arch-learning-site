@@ -60,11 +60,23 @@ and it appears as a new "Browse by" button.
 replace the file in `model/`, and add one entry under that model in
 `models.json` plus a new `.md` article.
 
+**Scales.** Models are sorted into four scales, from far to close: City,
+Building, Floor, Detail (`levels` in `models.json`). The rail shows one button
+per scale; a scale with more than one model (Building: tower, medium, small
+house, public; Detail: facade, stairs, furniture, landscape) opens a menu.
+Under the view cube, the scale ladder has zoom-out / zoom-in buttons and a dot
+per scale. Changing model fades the view: it zooms in when going to a closer
+scale, out when going to a farther one. Zooming returns to the model you last
+looked at in that scale.
+
 **To add a new model:** put the `.glb` in `model/` and add an entry under
-`models` in `models.json` (ID, label, file, layers). It appears in the Model
-switcher. Model IDs appear in links (`#/city-block/...`), so never rename them.
-The city block and stair detail are placeholders made of plain boxes by
-`tools/make_placeholder_models.py`; replace them with real models when ready.
+`models` in `models.json`: ID, `label` / `label_he`, `level` (city, building,
+floor or detail), `icon`, optional `note` / `note_he` (the grey line in the
+menu), `file` and `layers`. It appears in that scale's menu. Model IDs appear in
+links (`#/city-block/...`), so never rename them. Everything except the medium
+building is a placeholder made of plain boxes by
+`tools/make_placeholder_models.py` (`"placeholder": true`); replace them with
+real models when ready.
 All models get the same outline edges, drawn automatically where faces meet at a
 sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidden.
 
@@ -97,7 +109,52 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
   address, you can copy a link to a specific part and share it, and articles
   can link to each other (`[Windows](#/Envelope/Windows)`).
 
-## 4b. Search
+## 4a. View tools
+
+- **View cube** (top corner of the model area, `js/viewcube.js`): click a face for
+  plan or an elevation, an edge or a corner for an axonometric view from that side.
+  The camera turns smoothly to the new direction and keeps the current framing.
+- **Section** (`js/section.js`): cuts the model like a drawing section. Choose a
+  plan cut, front–back or left–right, slide the cut through the model, and flip to
+  keep the other half. Cut surfaces are filled black and outlined in white.
+  When you pick a direction, the half nearer to you is removed, so the cut faces you.
+  The black fill only works on closed solids: a part modelled as a single sheet
+  (like glass, marked `"material": "glass"` in `models.json`) gets an outline but no
+  fill. If a solid shows stray black, it has a missing face in the 3D file.
+- **X-ray slider:** how visible the rest of the model stays when a part or group
+  is isolated. Remembered between visits.
+- **Colour by system / discipline:** paints every part in its group's colour, with
+  a legend above the bar and colour dots next to the group names. Colours come
+  from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
+  set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
+- **Labels:** up to eight name tags pinned to visible points of the parts on
+  screen (all parts, or the selected group). Click a tag to open the part.
+- **Links in articles that point at the model** (e.g. `[load-bearing walls](#/Construction/Walls)`)
+  get a small ◆ and a dashed underline; hovering one highlights that part.
+- **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
+- While an article is open the parts list folds away so the model has room;
+  the list button in the rail brings it back. The model is centred in the space
+  left free between the panels.
+- Visitors whose system asks for reduced motion get instant camera moves.
+
+## 4b. Hebrew and other languages
+
+The globe button in the rail switches between English and Hebrew (the choice is
+remembered; the page reloads). In Hebrew all text reads right-to-left, but the
+panels stay where they are in English (rail and list on the left, article on
+the right). To mirror the whole layout as well, set `MIRROR_LAYOUT = true` in
+`js/i18n.js`.
+
+- **Interface text:** `js/i18n.js`, one list per language (`en`, `he`).
+- **Names of models, parts and groups:** `label_he` next to `label` in
+  `content/models.json` and `content/taxonomies.json`.
+- **Articles:** a Hebrew copy with the same file name in `content/articles/he/`.
+  If it is missing, the English article is shown with a short note.
+
+Adding another language means a new list in `i18n.js`, `label_<code>` fields and
+a `content/articles/<code>/` folder.
+
+## 4c. Search
 
 The search box (`js/search.js`) downloads every article once when the page
 opens and searches its title, tags and text. Every word you type must appear;

@@ -35,7 +35,7 @@ Fire-safety rules also apply: in taller residential buildings the stairwell must
 
 ## In this model
 
-Click **Stairs** in the list to isolate the stair layer. Notice how it repeats on every floor in the same position: stacking the stair core vertically keeps the plan efficient and lets the core double as a stiff structural element.
+Click **Stairs** in the list to isolate the stair layer. For a close-up of the steps, landing and handrail, open the [stair detail model](#/detail-stair/Stair/Steps). Notice how it repeats on every floor in the same position: stacking the stair core vertically keeps the plan efficient and lets the core double as a stiff structural element.
 
 ## See also
 
