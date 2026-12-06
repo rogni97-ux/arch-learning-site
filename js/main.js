@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { showArticle, hideArticle } from './articles.js';
 import { initSearch } from './search.js';
+import { icon } from './icons.js';
 
 // ---------- 1. Look & feel: change these to restyle the model ----------
 const COLORS = {
@@ -24,7 +25,7 @@ const COLORS = {
 const GHOST_OPACITY = 0.06;  // how visible the other parts stay when one is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
-const EDGE_ANGLE = 30;       // degrees: outline edges drawn on models that have none
+const EDGE_ANGLE = 30;       // degrees: edges sharper than this get an outline
 
 // ---------- 2. Scene, camera, renderer ----------
 const container = document.getElementById('viewer');
@@ -94,36 +95,31 @@ async function loadModel(id) {
   const root = gltf.scene;
   const parts = {};   // "Envelope/Windows" -> { meshes: [], lines: [], box }
 
-  // The model contains two kinds of objects: surfaces (Mesh) and edge
-  // outlines (Line). Both belong to a layer, but only surfaces are clickable.
-  // Models exported without outlines get them drawn here automatically.
+  // Every surface gets crisp outline edges drawn here (where two faces meet
+  // at more than EDGE_ANGLE degrees). Outline lines exported with the model,
+  // if any, are hidden so all models look the same.
   const objects = [];
-  let hasLines = false;
-  root.traverse(o => { if (o.isMesh || o.isLine) objects.push(o); if (o.isLine) hasLines = true; });
+  root.traverse(o => { if (o.isMesh || o.isLine) objects.push(o); });
   const edgeCache = new Map();
   for (const obj of objects) {
+    if (obj.isLine) { obj.visible = false; continue; }
     const key = findLayerKey(obj, cfg);
     obj.userData.key = key;
-    if (obj.isLine) {
-      obj.material = lineMaterial.clone();
-    } else {
-      obj.material = (cfg.layers[key]?.material === 'glass' ? glassMaterial : baseMaterial).clone();
-      // Push surfaces back a hair so the edge lines draw cleanly on top.
-      obj.material.polygonOffset = true;
-      obj.material.polygonOffsetFactor = 1;
-      obj.material.polygonOffsetUnits = 1;
-      if (!hasLines) {
-        if (!edgeCache.has(obj.geometry)) edgeCache.set(obj.geometry, new THREE.EdgesGeometry(obj.geometry, EDGE_ANGLE));
-        const edges = new THREE.LineSegments(edgeCache.get(obj.geometry), lineMaterial.clone());
-        edges.userData = { key, baseColor: COLORS.edges };
-        obj.add(edges);
-        if (key) (parts[key] ??= { meshes: [], lines: [] }).lines.push(edges);
-      }
-    }
+    obj.material = (cfg.layers[key]?.material === 'glass' ? glassMaterial : baseMaterial).clone();
+    // Push surfaces back a hair so the edge lines draw cleanly on top.
+    obj.material.polygonOffset = true;
+    obj.material.polygonOffsetFactor = 1;
+    obj.material.polygonOffsetUnits = 1;
     obj.userData.baseColor = obj.material.color.getHex();
+    if (!edgeCache.has(obj.geometry)) edgeCache.set(obj.geometry, new THREE.EdgesGeometry(obj.geometry, EDGE_ANGLE));
+    const edges = new THREE.LineSegments(edgeCache.get(obj.geometry), lineMaterial.clone());
+    edges.userData = { key, baseColor: COLORS.edges };
+    edges.raycast = () => {}; // outlines are never clicked
+    obj.add(edges);
     if (!key) continue;
     const p = (parts[key] ??= { meshes: [], lines: [] });
-    (obj.isLine ? p.lines : p.meshes).push(obj);
+    p.meshes.push(obj);
+    p.lines.push(edges);
   }
 
   // Bounding boxes, used to frame the camera.
@@ -348,6 +344,7 @@ async function route() {
     document.body.classList.add('panel-open');
     const layer = cur.cfg.layers[key];
     paint();
+    revealSelection();
     // Clicked in 3D: zoom to that element. Chosen from the list: show the whole layer.
     if (focusBox) frame(focusBox, true, FOCUS_MARGIN);
     else { focused = null; paint(); frame(cur.parts[key].box); }
@@ -366,6 +363,7 @@ async function route() {
     if (browseBy !== g.tax) setBrowseBy(g.tax);
     document.body.classList.add('panel-open');
     paint();
+    revealSelection();
     frame(boxOf(group.keys));
     const t = TAX[g.tax].terms[g.term];
     await showArticle({
@@ -416,32 +414,41 @@ function setBrowseBy(tax) {
   try { localStorage.setItem('browseBy', tax); } catch {}
   buildSidebar();
   paint();
+  revealSelection();
 }
 
-function segmented(el, items, activeId, onPick) {
+// Fill a column of the icon rail: one button per item, icon + title.
+function railButtons(el, items, activeId, onPick) {
   el.innerHTML = '';
-  for (const [id, label, title] of items) {
+  for (const { id, label, iconName, note } of items) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = label;
-    if (title) b.title = title;
+    b.innerHTML = `${icon(iconName)}<span class="lbl">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span>`;
+    b.title = label;
     b.classList.toggle('on', id === activeId);
+    b.setAttribute('aria-pressed', id === activeId);
     b.onclick = () => onPick(id);
     el.appendChild(b);
   }
 }
 
-function buildSidebar() {
-  // Model switcher: one button per model in content/models.json.
-  segmented(document.getElementById('model-switch'),
-    Object.entries(MODELS).map(([id, m]) => [id, m.label, `${m.scale ?? ''}${m.placeholder ? ' · placeholder model' : ''}`]),
-    cur.id, id => (location.hash = '#/' + id));
-  // Browse by: System / Discipline / … (one button per taxonomy).
-  segmented(document.getElementById('browse-by'),
-    TAX_IDS.map(t => [t, TAX[t].label]), browseBy, setBrowseBy);
+// Which groups are folded open, per model and list ("building|systems|Structure").
+const openGroups = new Set();
+const groupId = term => `${cur.id}|${browseBy}|${term}`;
 
-  // The list: one heading per term that has parts in this model, parts below.
-  // A part with two systems appears under both headings.
+function buildSidebar() {
+  // Rail: one icon per model, one per "Browse by" list.
+  railButtons(document.getElementById('model-switch'),
+    Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label, iconName: m.icon,
+      note: [m.scale, m.placeholder && 'placeholder'].filter(Boolean).join(' · ') })),
+    cur.id, id => (location.hash = '#/' + id));
+  railButtons(document.getElementById('browse-by'),
+    TAX_IDS.map(t => ({ id: t, label: TAX[t].label, iconName: TAX[t].icon })), browseBy, setBrowseBy);
+  document.getElementById('side-title').textContent = cur.cfg.label;
+  document.getElementById('side-sub').textContent = `Grouped by ${TAX[browseBy].label.toLowerCase()} · hover a group to isolate it`;
+
+  // The list: one folding group per term that has parts in this model.
+  // A part with two systems appears under both groups.
   const nav = document.getElementById('layer-list');
   nav.innerHTML = '';
   const keys = Object.keys(cur.cfg.layers).filter(k => cur.parts[k]);
@@ -449,25 +456,33 @@ function buildSidebar() {
     .map(([term, t]) => ({ term, label: t.label, keys: keys.filter(k => termsOf(k, browseBy).includes(term)) }))
     .filter(g => g.keys.length);
   const rest = keys.filter(k => !termsOf(k, browseBy).length);
-  if (rest.length) groups.push({ term: null, label: 'Not grouped yet', keys: rest });
+  if (rest.length) groups.push({ term: '_rest', label: 'Not grouped yet', keys: rest });
 
   for (const g of groups) {
     const div = document.createElement('div');
     div.className = 'cat';
-    const title = document.createElement(g.term ? 'a' : 'span');
-    title.className = 'cat-title';
-    title.textContent = g.label;
-    if (g.term) {
-      title.href = groupHash(browseBy, g.term);
-      title.dataset.tax = browseBy;
-      title.dataset.term = g.term;
-    }
+    div.dataset.term = g.term;
+    div.classList.toggle('open', openGroups.has(groupId(g.term)));
+    const head = document.createElement('div');
+    head.className = 'cat-head';
+    // The arrow folds the group open/closed; the name opens the group overview.
+    head.innerHTML = `<button type="button" class="cat-toggle" aria-label="Show or hide ${esc(g.label)}">${icon('chevron')}</button>` +
+      (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
+        : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
+      `<span class="count">${g.keys.length}</span>`;
+    // Clicking anywhere on the row except the name folds the group.
+    head.onclick = e => { if (!e.target.closest('a')) toggleGroup(div, g.term); };
     // View mode on hover: isolate every part of this group in the model.
-    title.onmouseenter = () => { preview = new Set(g.keys); paint(); };
-    title.onmouseleave = () => { preview = null; paint(); };
-    div.appendChild(title);
+    head.onmouseenter = () => { preview = new Set(g.keys); paint(); };
+    head.onmouseleave = () => { preview = null; paint(); };
+    div.appendChild(head);
+
+    // Items: about four visible, the rest scroll inside the group.
+    const items = document.createElement('div');
+    items.className = 'cat-items';
     for (const key of g.keys) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.textContent = labelOf(key);
       b.dataset.key = key;
       b.onclick = () => {
@@ -476,11 +491,36 @@ function buildSidebar() {
       };
       b.onmouseenter = () => { hovered = key; paint(); };
       b.onmouseleave = () => { hovered = null; paint(); };
-      div.appendChild(b);
+      items.appendChild(b);
     }
+    div.appendChild(items);
     nav.appendChild(div);
   }
 }
+
+function toggleGroup(div, term, open = !div.classList.contains('open')) {
+  div.classList.toggle('open', open);
+  if (open) openGroups.add(groupId(term)); else openGroups.delete(groupId(term));
+}
+
+// Open the groups that hold what is selected, so it can be seen in the list.
+function revealSelection() {
+  document.querySelectorAll('#layer-list .cat').forEach(div => {
+    const has = (selected && div.querySelector(`button[data-key="${CSS.escape(selected)}"]`)) ||
+      (group && group.tax === browseBy && div.dataset.term === group.term);
+    if (has) toggleGroup(div, div.dataset.term, true);
+  });
+  document.querySelector('#layer-list button.active')?.scrollIntoView({ block: 'nearest' });
+}
+
+// Rail tools: show/hide the list, reset the view.
+const toggleList = document.getElementById('toggle-list');
+toggleList.innerHTML = `${icon('list')}<span class="lbl">Parts list</span>`;
+toggleList.title = 'Show or hide the parts list';
+toggleList.onclick = () => document.body.classList.toggle('list-hidden');
+const resetBtn = document.getElementById('reset');
+resetBtn.innerHTML = `${icon('home')}<span class="lbl">Reset view</span>`;
+resetBtn.title = 'Reset view';
 
 // ---------- 10. Resize + render loop ----------
 function resize() {

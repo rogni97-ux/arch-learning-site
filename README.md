@@ -31,6 +31,7 @@ index.html              the page skeleton
 css/style.css           colours, fonts, layout
 js/main.js              the 3D viewer (load model, hover, click, isolate)
 js/articles.js          loads a Markdown article into the side panel
+js/icons.js             the small line icons in the sidebar
 js/vendor/              third-party libraries (three.js, marked), MIT licence
 model/*.glb             the 3D models (building + placeholder city block and stair detail)
 content/models.json     every model, its layers, their articles, systems and disciplines
