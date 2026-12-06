@@ -1,0 +1,65 @@
+{
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'article' is the Markdown file in content/articles, without .md.",
+
+  "default": "building",
+
+  "models": {
+    "building": {
+      "label": "Residential building",
+      "scale": "Building",
+      "file": "model/building.glb",
+      "layers": {
+        "Circulation/Stairs":  { "label": "Stairs",             "article": "stairs",
+                                 "systems": ["Circulation"],               "disciplines": ["Architecture", "Fire-safety", "Structural-engineering"] },
+        "Circulation/Floors":  { "label": "Floor slabs",        "article": "floor-slabs",
+                                 "systems": ["Structure", "Circulation"],  "disciplines": ["Structural-engineering", "Building-physics"] },
+        "Circulation/Balcony": { "label": "Balconies",          "article": "balconies",
+                                 "systems": ["Circulation", "Envelope"],   "disciplines": ["Architecture", "Structural-engineering"] },
+        "Construction/Walls":  { "label": "Load-bearing walls", "article": "load-bearing-walls",
+                                 "systems": ["Structure"],                 "disciplines": ["Structural-engineering"] },
+        "Envelope/Windows":    { "label": "Windows",            "article": "windows", "material": "glass",
+                                 "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] },
+        "Envelope/Walls":      { "label": "Stone cladding",     "article": "stone-cladding",
+                                 "systems": ["Envelope"],                  "disciplines": ["Architecture", "Building-physics"] }
+      }
+    },
+
+    "city-block": {
+      "label": "City block",
+      "scale": "District",
+      "placeholder": true,
+      "file": "model/city-block.glb",
+      "layers": {
+        "Site/Ground":            { "label": "Ground",               "article": "ground",
+                                    "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
+        "Infrastructure/Streets": { "label": "Streets",              "article": "streets",
+                                    "systems": ["Infrastructure", "Circulation"],  "disciplines": ["Transportation", "Urban-planning"] },
+        "Buildings/Residential":  { "label": "Residential buildings", "article": "residential-buildings",
+                                    "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
+        "Buildings/Public":       { "label": "Public building",      "article": "public-buildings",
+                                    "systems": ["Urban-fabric"],                   "disciplines": ["Architecture", "Urban-planning"] },
+        "Landscape/Park":         { "label": "Park",                 "article": "parks",
+                                    "systems": ["Open-space"],                     "disciplines": ["Landscape", "Urban-planning"] },
+        "Landscape/Trees":        { "label": "Trees",                "article": "street-trees",
+                                    "systems": ["Open-space"],                     "disciplines": ["Landscape"] }
+      }
+    },
+
+    "detail-stair": {
+      "label": "Stair detail",
+      "scale": "Detail",
+      "placeholder": true,
+      "file": "model/detail-stair.glb",
+      "layers": {
+        "Stair/Steps":     { "label": "Steps and waist", "article": "stairs",
+                             "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering", "Fire-safety"] },
+        "Stair/Landing":   { "label": "Landing",         "article": "stairs",
+                             "systems": ["Circulation", "Structure"], "disciplines": ["Architecture", "Structural-engineering"] },
+        "Stair/Handrail":  { "label": "Handrail",        "article": "stairs",
+                             "systems": ["Circulation"],              "disciplines": ["Architecture", "Fire-safety"] },
+        "Structure/Slabs": { "label": "Floor slabs",     "article": "floor-slabs",
+                             "systems": ["Structure", "Circulation"], "disciplines": ["Structural-engineering", "Building-physics"] }
+      }
+    }
+  }
+}

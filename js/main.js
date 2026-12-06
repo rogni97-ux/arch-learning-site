@@ -1,6 +1,7 @@
 // =============================================================
 //  main.js — the 3D viewer
-//  Loads the building, colours it, and handles hover / click.
+//  Loads a model, colours it, and handles hover / click, the
+//  model switcher and the "Browse by" view modes.
 //  Read docs/HOW-IT-WORKS.md for a plain-language tour.
 // =============================================================
 
@@ -17,12 +18,13 @@ const COLORS = {
   glass:      0x22303a,  // windows
   edges:      0x6b7078,  // outline lines drawn on the model
   hover:      0xff9a3c,  // light orange when the mouse is over a part
-  selected:   0xff7a00,  // strong orange when a part is selected
+  selected:   0xff7a00,  // strong orange when a part or group is selected
   selectedDim: 0x6e3300, // dark orange: rest of the layer when one element is clicked
 };
 const GHOST_OPACITY = 0.06;  // how visible the other parts stay when one is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
+const EDGE_ANGLE = 30;       // degrees: outline edges drawn on models that have none
 
 // ---------- 2. Scene, camera, renderer ----------
 const container = document.getElementById('viewer');
@@ -45,106 +47,150 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(1, 2, 1.5);
 scene.add(sun);
 
-// ---------- 3. Load layer config + model ----------
-const config = await fetch('content/layers.json').then(r => r.json());
+// ---------- 3. Settings: which models exist, and how parts are grouped ----------
+// content/models.json   : every model, its layers, and each layer's systems/disciplines
+// content/taxonomies.json : the lists of systems, disciplines… (the "Browse by" options)
+const loadingEl = document.getElementById('loading');
+// If anything goes wrong while starting, say so on screen instead of hanging.
+window.addEventListener('error', e => (loadingEl.textContent = 'Could not start: ' + e.message));
+const [settings, TAX] = await Promise.all(
+  ['content/models.json', 'content/taxonomies.json'].map(u => fetch(u).then(r => r.json())));
+const MODELS = settings.models;
+const TAX_IDS = Object.keys(TAX).filter(k => !k.startsWith('_'));
 
 const baseMaterial  = new THREE.MeshStandardMaterial({ color: COLORS.model, roughness: 0.85 });
 const lineMaterial  = new THREE.LineBasicMaterial({ color: COLORS.edges });
 const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.2, metalness: 0.3 });
 
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
-let anim = null; // current camera animation
-let focusBox = null; // box of the element just clicked, to zoom to
-let focused = null;  // Set of the clicked element's objects (shown bright orange)
-let hovered = null;   // layer key under the mouse
-let selected = null;  // layer key currently isolated
-const parts = {};           // "Envelope/Windows" -> { meshes: [], box }
-let modelBox;               // bounding box of the whole building
+let anim = null;      // current camera animation
+let focusBox = null;  // box of the element just clicked, to zoom to
+let focused = null;   // Set of the clicked element's objects (shown bright orange)
+let hovered = null;   // part key under the mouse
+let selected = null;  // part key currently isolated, e.g. "Envelope/Windows"
+let group = null;     // group currently isolated: { tax, term, keys: Set }
+let preview = null;   // Set of part keys isolated while hovering a group title
+let cur = null;       // the model on screen: { id, cfg, root, parts, box }
+let browseBy = 'systems'; // which taxonomy the sidebar is grouped by
+try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}
 
-const MODEL_URL = 'model/building.glb'; // swap this file to change the building
-const loadingEl = document.getElementById('loading');
-// If anything goes wrong while starting, say so on screen instead of hanging.
-window.addEventListener('error', e => (loadingEl.textContent = 'Could not start: ' + e.message));
-const gltf = await new GLTFLoader().loadAsync(MODEL_URL, p => {
-  // Show download progress (in MB) while the model loads.
-  loadingEl.textContent = `Loading model… ${(p.loaded / 1e6).toFixed(1)} MB` +
-    (p.total ? ` of ${(p.total / 1e6).toFixed(1)} MB` : '');
-}).catch(err => {
-  loadingEl.textContent = 'Could not load the 3D model: ' + err.message;
-  throw err;
-});
-const model = gltf.scene;
-scene.add(model);
+// ---------- 4. Loading a model ----------
+const loaded = {};    // models already downloaded, by ID (switching back is instant)
+const gltfLoader = new GLTFLoader();
 
-// Walk through every object in the model. For each mesh, look at the names
-// of its parent groups to find its category and layer (e.g. Envelope/Windows).
-model.traverse(obj => {
+async function loadModel(id) {
+  if (loaded[id]) return loaded[id];
+  const cfg = MODELS[id];
+  loadingEl.style.display = '';
+  const gltf = await gltfLoader.loadAsync(cfg.file, p => {
+    // Show download progress (in MB) while the model loads.
+    loadingEl.textContent = `Loading ${cfg.label}… ${(p.loaded / 1e6).toFixed(1)} MB` +
+      (p.total ? ` of ${(p.total / 1e6).toFixed(1)} MB` : '');
+  }).catch(err => {
+    loadingEl.textContent = 'Could not load the 3D model: ' + err.message;
+    throw err;
+  });
+  loadingEl.style.display = 'none';
+  const root = gltf.scene;
+  const parts = {};   // "Envelope/Windows" -> { meshes: [], lines: [], box }
+
   // The model contains two kinds of objects: surfaces (Mesh) and edge
   // outlines (Line). Both belong to a layer, but only surfaces are clickable.
-  if (!obj.isMesh && !obj.isLine) return;
-  const key = findLayerKey(obj);
-  obj.userData.key = key;
-  if (obj.isLine) {
-    obj.material = lineMaterial.clone();
-  } else {
-    obj.material = (key === 'Envelope/Windows' ? glassMaterial : baseMaterial).clone();
-    // Push surfaces back a hair so the edge lines draw cleanly on top.
-    obj.material.polygonOffset = true;
-    obj.material.polygonOffsetFactor = 1;
-    obj.material.polygonOffsetUnits = 1;
+  // Models exported without outlines get them drawn here automatically.
+  const objects = [];
+  let hasLines = false;
+  root.traverse(o => { if (o.isMesh || o.isLine) objects.push(o); if (o.isLine) hasLines = true; });
+  const edgeCache = new Map();
+  for (const obj of objects) {
+    const key = findLayerKey(obj, cfg);
+    obj.userData.key = key;
+    if (obj.isLine) {
+      obj.material = lineMaterial.clone();
+    } else {
+      obj.material = (cfg.layers[key]?.material === 'glass' ? glassMaterial : baseMaterial).clone();
+      // Push surfaces back a hair so the edge lines draw cleanly on top.
+      obj.material.polygonOffset = true;
+      obj.material.polygonOffsetFactor = 1;
+      obj.material.polygonOffsetUnits = 1;
+      if (!hasLines) {
+        if (!edgeCache.has(obj.geometry)) edgeCache.set(obj.geometry, new THREE.EdgesGeometry(obj.geometry, EDGE_ANGLE));
+        const edges = new THREE.LineSegments(edgeCache.get(obj.geometry), lineMaterial.clone());
+        edges.userData = { key, baseColor: COLORS.edges };
+        obj.add(edges);
+        if (key) (parts[key] ??= { meshes: [], lines: [] }).lines.push(edges);
+      }
+    }
+    obj.userData.baseColor = obj.material.color.getHex();
+    if (!key) continue;
+    const p = (parts[key] ??= { meshes: [], lines: [] });
+    (obj.isLine ? p.lines : p.meshes).push(obj);
   }
-  obj.userData.baseColor = obj.material.color.getHex();
-  if (!key) return;
-  const p = (parts[key] ??= { meshes: [], lines: [] });
-  (obj.isLine ? p.lines : p.meshes).push(obj);
-});
 
-function findLayerKey(mesh) {
-  // Collect ancestor names from the mesh up to the root, e.g.
-  // [Geometry, Windows, Envelope, 01_Building, 01_MODEL]
-  // Three.js renames duplicate names ("Walls" twice -> "Walls_1"),
-  // so we also try the name without that "_1" ending.
+  // Bounding boxes, used to frame the camera.
+  for (const p of Object.values(parts)) {
+    p.box = new THREE.Box3();
+    p.meshes.forEach(m => p.box.expandByObject(m));
+  }
+  return (loaded[id] = { id, cfg, root, parts, box: new THREE.Box3().setFromObject(root) });
+}
+
+// Walk up from a surface through its parent groups and find a pair of
+// names "Group/Layer" that is listed in the model's settings, e.g.
+// [Geometry, Windows, Envelope, 01_Building, 01_MODEL] -> "Envelope/Windows".
+// Three.js renames duplicate names ("Walls" twice -> "Walls_1"),
+// so we also try the name without that "_1" ending.
+function findLayerKey(obj, cfg) {
   const names = [];
-  for (let o = mesh.parent; o; o = o.parent) names.push((o.name || '').trim());
-  // Find the category, then the group just below it is the layer.
-  const i = names.findIndex(n => config.categories[n]);
-  if (i < 1) return null;
-  for (const layer of [names[i - 1], names[i - 1].replace(/_\d+$/, '')]) {
-    const key = `${names[i]}/${layer}`;
-    if (config.layers[key]) return key;
+  for (let o = obj.parent; o; o = o.parent) names.push((o.name || '').trim());
+  for (let i = 1; i < names.length; i++) {
+    for (const layer of [names[i - 1], names[i - 1].replace(/_\d+$/, '')]) {
+      const key = `${names[i]}/${layer}`;
+      if (cfg.layers[key]) return key;
+    }
   }
   return null;
 }
 
-// Bounding boxes, used to frame the camera.
-modelBox = new THREE.Box3().setFromObject(model);
-for (const p of Object.values(parts)) {
-  p.box = new THREE.Box3();
-  p.meshes.forEach(m => p.box.expandByObject(m));
+// Show another model: swap it into the scene and rebuild the sidebar.
+async function setModel(id) {
+  const m = await loadModel(id);
+  if (cur === m) return;
+  if (cur) scene.remove(cur.root);
+  cur = m;
+  scene.add(m.root);
+  selected = group = hovered = preview = focused = focusBox = null;
+  buildSidebar();
+  frame(m.box, false);
 }
 
-document.getElementById('loading').remove();
-buildSidebar();
-// Search box; hovering a result highlights that part in the model.
-initSearch(config, key => { hovered = parts[key] ? key : null; paint(); });
-resize();
-frame(modelBox, false);
+// ---------- 5. Groups: which parts belong to a system / discipline ----------
+const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
+const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
+const termLabel = (tax, term) => TAX[tax]?.terms[term]?.label ?? term;
+function labelOf(key) { return cur.cfg.layers[key]?.label ?? key; }
+function boxOf(keys) {
+  const b = new THREE.Box3();
+  keys.forEach(k => b.union(cur.parts[k].box));
+  return b.isEmpty() ? cur.box : b;
+}
 
-// ---------- 4. Camera framing (isometric start view) ----------
+// ---------- 6. Camera framing (isometric start view) ----------
 
 // margin: how much empty space to leave around the box (1.1 = tight fit,
 // bigger = more surroundings visible).
 function frame(box, animate = true, margin = 1.1) {
   const center = box.getCenter(new THREE.Vector3());
   // Never zoom in closer than MIN_FOCUS_SIZE metres, so tiny parts keep some context.
-  const size = Math.max(box.getSize(new THREE.Vector3()).length(), MIN_FOCUS_SIZE);
+  // (Small detail models use their own size instead, so they fill the screen.)
+  const minSize = Math.min(MIN_FOCUS_SIZE, cur.box.getSize(new THREE.Vector3()).length());
+  const size = Math.max(box.getSize(new THREE.Vector3()).length(), minSize);
   const panelOpen = document.body.classList.contains('panel-open');
   const zoom = Math.min(viewW(panelOpen), viewH()) / (size * margin);
   // Keep the current viewing direction when animating, ISO at start.
   const dir = animate ? camera.position.clone().sub(controls.target).normalize() : ISO_DIR;
-  // The camera always stays well outside the building (distance based on the
+  // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
-  const distance = modelBox.getSize(new THREE.Vector3()).length() * 2;
+  const distance = cur.box.getSize(new THREE.Vector3()).length() * 2;
   const to = { target: center, pos: center.clone().addScaledVector(dir, distance), zoom };
   if (!animate) return applyCam(to);
   anim = { from: { target: controls.target.clone(), pos: camera.position.clone(), zoom: camera.zoom }, to, t: 0 };
@@ -164,12 +210,13 @@ function viewW(panelOpen) {
 }
 function viewH() { return window.innerHeight; }
 
-// ---------- 5. Hover & selection ----------
+// ---------- 7. Hover & selection ----------
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 const tooltip = document.getElementById('tooltip');
 
 renderer.domElement.addEventListener('pointermove', e => {
+  if (!cur) return;
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   const key = pick();
   if (key !== hovered) { hovered = key; paint(); }
@@ -186,17 +233,17 @@ renderer.domElement.addEventListener('pointermove', e => {
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => (downAt = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (!cur || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   const hit = pickHit();
   const key = hit?.object.userData.key ?? null;
-  if (!key) { if (selected) location.hash = ''; return; } // click on empty space = deselect
+  if (!key) { if (selected || group) location.hash = '#/' + cur.id; return; } // empty space = deselect
   // Zoom to the element that was clicked (e.g. one window), not the whole layer.
   const el = elementOf(hit.object);
   focusBox = new THREE.Box3().setFromObject(el);
   focused = new Set();
   el.traverse(o => focused.add(o));
   if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; paint(); } // same layer
-  else location.hash = '#/' + key;  // the URL drives selection (see route())
+  else location.hash = partHash(key);  // the URL drives selection (see route())
 });
 
 // The clicked surface is often one face of a bigger element (a window is
@@ -204,36 +251,43 @@ renderer.domElement.addEventListener('pointerup', e => {
 // so we frame that, unless the parent is the entire layer.
 function elementOf(mesh) {
   const parent = mesh.parent;
-  if (!parent || parent.name || parent === model) return mesh; // named groups are layers
+  if (!parent || parent.name || parent === cur.root) return mesh; // named groups are layers
   // Some groups hold a whole facade; if the group is nearly as big as the
   // layer, use just the clicked surface instead.
   const groupSize = new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3()).length();
-  const layerSize = parts[mesh.userData.key].box.getSize(new THREE.Vector3()).length();
+  const layerSize = cur.parts[mesh.userData.key].box.getSize(new THREE.Vector3()).length();
   return groupSize > layerSize * 0.4 ? mesh : parent;
 }
 
+// Which parts are isolated right now (null = the whole model is shown).
+function selectedKeys() { return selected ? new Set([selected]) : group ? group.keys : null; }
+
 function pickHit() {
   raycaster.setFromCamera(mouse, camera);
-  // When a part is isolated, only that part can be hovered/clicked.
-  const targets = selected ? parts[selected].meshes : Object.values(parts).flatMap(p => p.meshes);
+  // When a part or group is isolated, only those parts can be hovered/clicked.
+  const sel = selectedKeys();
+  const targets = Object.entries(cur.parts).filter(([k]) => !sel || sel.has(k)).flatMap(([, p]) => p.meshes);
   return raycaster.intersectObjects(targets, false)[0] ?? null;
 }
 function pick() { return pickHit()?.object.userData.key ?? null; }
 
-// Re-colour every mesh based on the current hover/selection state.
+// Re-colour every mesh based on the current hover / selection / view mode.
 function paint() {
-  for (const [key, p] of Object.entries(parts)) {
-    const isSel = key === selected;
-    const isHover = key === hovered && !isSel;
-    const ghost = selected && !isSel;
+  if (!cur) return;
+  const sel = selectedKeys();
+  const visible = preview ?? sel;          // hovering a group title previews that group
+  for (const [key, p] of Object.entries(cur.parts)) {
+    const strong = visible?.has(key);
+    const isHover = key === hovered && !sel?.has(key);
+    const ghost = visible && !strong;
     for (const m of [...p.meshes, ...p.lines]) {
       const mat = m.material;
       // When one element was clicked, the rest of its layer turns dark orange.
-      const selColor = focused && !focused.has(m) ? COLORS.selectedDim : COLORS.selected;
+      const selColor = selected && focused && !focused.has(m) ? COLORS.selectedDim : COLORS.selected;
       if (m.isLine) {
-        mat.color.setHex(isSel ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
+        mat.color.setHex(strong ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
       } else {
-        mat.color.setHex(isSel ? selColor : m.userData.baseColor);
+        mat.color.setHex(strong ? selColor : m.userData.baseColor);
         mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
         mat.emissiveIntensity = 0.35;
       }
@@ -246,72 +300,189 @@ function paint() {
   }
   document.querySelectorAll('#layer-list button').forEach(b =>
     b.classList.toggle('active', b.dataset.key === selected));
+  document.querySelectorAll('#layer-list .cat-title').forEach(a =>
+    a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
 }
 
-function labelOf(key) { return config.layers[key]?.label ?? key; }
+// ---------- 8. URL routing ----------
+// The address says what is shown, so links can be shared and articles can link
+// to each other:
+//   #/building                          a model, nothing selected
+//   #/building/Envelope/Windows         a part of a model
+//   #/building/systems/Structure        a group (view mode) in a model
+//   #/Envelope/Windows, #/Construction  older short links still work
+const partHash = key => `#/${cur.id}/${key}`;
+const groupHash = (tax, term) => `#/${cur.id}/${tax}/${term}`;
 
-// ---------- 6. URL routing: #/Envelope/Windows selects windows ----------
-// Using the URL means articles can link to each other and links can be shared.
+// Find a term by its ID or an old name (alias), in one taxonomy or any.
+function findTerm(name, taxes = TAX_IDS) {
+  for (const tax of taxes) {
+    for (const [id, t] of Object.entries(TAX[tax].terms)) {
+      if (id === name || t.aliases?.includes(name)) return { tax, term: id };
+    }
+  }
+  return null;
+}
+
+let routeId = 0;
 async function route() {
-  const key = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-  if (parts[key]) {
+  const me = ++routeId;
+  const segs = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
+  // Which model? The first part of the address, or keep the current one. A short
+  // link to a part (#/Envelope/Windows) opens the model that has that part.
+  let modelId = cur?.id ?? settings.default;
+  if (MODELS[segs[0]]) modelId = segs.shift();
+  else if (segs.length === 2 && !TAX[segs[0]] && !MODELS[modelId].layers[segs.join('/')]) {
+    modelId = Object.keys(MODELS).find(id => MODELS[id].layers[segs.join('/')]) ?? modelId;
+  }
+  await setModel(modelId);
+  if (me !== routeId) return; // another click arrived while the model was loading
+
+  const key = segs.join('/');
+  const g = TAX[segs[0]] && segs[1] ? findTerm(segs[1], [segs[0]]) : segs.length === 1 ? findTerm(segs[0]) : null;
+
+  if (cur.parts[key]) {
+    // ----- one part -----
     selected = key;
+    group = null;
     document.body.classList.add('panel-open');
-    await showArticle(config.layers[key].article, key, config);
+    const layer = cur.cfg.layers[key];
     paint();
     // Clicked in 3D: zoom to that element. Chosen from the list: show the whole layer.
     if (focusBox) frame(focusBox, true, FOCUS_MARGIN);
-    else { focused = null; frame(parts[key].box); }
+    else { focused = null; paint(); frame(cur.parts[key].box); }
     focusBox = null;
-  } else if (config.categories[key]) {
-    // Category overview article, whole building stays visible.
+    await showArticle({
+      file: layer.article,
+      title: layer.label,
+      crumb: `<a href="#/${cur.id}">${esc(cur.cfg.label)}</a> › ${esc(layer.label)}`,
+      chips: chipsFor(key),
+    });
+  } else if (g) {
+    // ----- a group: isolate every part of one system / discipline -----
     selected = null;
     focused = null;
+    group = { ...g, keys: keysIn(g.tax, g.term) };
+    if (browseBy !== g.tax) setBrowseBy(g.tax);
     document.body.classList.add('panel-open');
-    await showArticle(config.categories[key].article, null, config);
     paint();
-    frame(modelBox);
+    frame(boxOf(group.keys));
+    const t = TAX[g.tax].terms[g.term];
+    await showArticle({
+      file: t.article,
+      title: t.label,
+      crumb: `<a href="#/${cur.id}">${esc(cur.cfg.label)}</a> › ${esc(TAX[g.tax].label)}`,
+      fallback: `Parts of the model that belong to **${t.label}**.`,
+      after: partList(group.keys),
+    });
   } else {
-    selected = null;
-    focused = null;
+    // ----- nothing selected: the whole model -----
+    selected = group = focused = null;
     document.body.classList.remove('panel-open');
     hideArticle();
     paint();
-    frame(modelBox);
+    frame(cur.box);
   }
 }
 window.addEventListener('hashchange', route);
-route();
 
-document.getElementById('close').onclick = () => (location.hash = '');
-document.getElementById('reset').onclick = () => (location.hash = '');
-window.addEventListener('keydown', e => e.key === 'Escape' && (location.hash = ''));
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-// ---------- 7. Sidebar: list of categories and their layers ----------
+// Small links under the article title: every system and discipline of a part.
+function chipsFor(key) {
+  const rows = TAX_IDS.map(tax => {
+    const terms = termsOf(key, tax);
+    if (!terms.length) return '';
+    return `<div class="chips"><span class="chips-label">${esc(TAX[tax].label)}</span>` +
+      terms.map(t => `<a class="chip" href="${groupHash(tax, t)}">${esc(termLabel(tax, t))}</a>`).join('') + '</div>';
+  }).join('');
+  return rows;
+}
+
+// The list of parts shown at the bottom of a group overview.
+function partList(keys) {
+  if (!keys.size) return `<p class="muted">No parts of this model belong here yet.</p>`;
+  return `<h2>In this model: ${esc(cur.cfg.label)}</h2><ul>` +
+    [...keys].map(k => `<li><a href="${partHash(k)}">${esc(labelOf(k))}</a></li>`).join('') + '</ul>';
+}
+
+document.getElementById('close').onclick = () => (location.hash = '#/' + cur.id);
+document.getElementById('reset').onclick = () => (location.hash = '#/' + cur.id);
+window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && (location.hash = '#/' + cur.id));
+
+// ---------- 9. Sidebar: model switcher, "Browse by", and the grouped part list ----------
+function setBrowseBy(tax) {
+  browseBy = tax;
+  try { localStorage.setItem('browseBy', tax); } catch {}
+  buildSidebar();
+  paint();
+}
+
+function segmented(el, items, activeId, onPick) {
+  el.innerHTML = '';
+  for (const [id, label, title] of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    if (title) b.title = title;
+    b.classList.toggle('on', id === activeId);
+    b.onclick = () => onPick(id);
+    el.appendChild(b);
+  }
+}
+
 function buildSidebar() {
+  // Model switcher: one button per model in content/models.json.
+  segmented(document.getElementById('model-switch'),
+    Object.entries(MODELS).map(([id, m]) => [id, m.label, `${m.scale ?? ''}${m.placeholder ? ' · placeholder model' : ''}`]),
+    cur.id, id => (location.hash = '#/' + id));
+  // Browse by: System / Discipline / … (one button per taxonomy).
+  segmented(document.getElementById('browse-by'),
+    TAX_IDS.map(t => [t, TAX[t].label]), browseBy, setBrowseBy);
+
+  // The list: one heading per term that has parts in this model, parts below.
+  // A part with two systems appears under both headings.
   const nav = document.getElementById('layer-list');
-  for (const [cat, c] of Object.entries(config.categories)) {
-    const group = document.createElement('div');
-    group.className = 'cat';
-    group.innerHTML = `<a class="cat-title" href="#/${cat}">${c.label}</a>`;
-    for (const key of Object.keys(config.layers).filter(k => k.startsWith(cat + '/'))) {
-      if (!parts[key]) continue; // layer listed in config but not in model
+  nav.innerHTML = '';
+  const keys = Object.keys(cur.cfg.layers).filter(k => cur.parts[k]);
+  const groups = Object.entries(TAX[browseBy].terms)
+    .map(([term, t]) => ({ term, label: t.label, keys: keys.filter(k => termsOf(k, browseBy).includes(term)) }))
+    .filter(g => g.keys.length);
+  const rest = keys.filter(k => !termsOf(k, browseBy).length);
+  if (rest.length) groups.push({ term: null, label: 'Not grouped yet', keys: rest });
+
+  for (const g of groups) {
+    const div = document.createElement('div');
+    div.className = 'cat';
+    const title = document.createElement(g.term ? 'a' : 'span');
+    title.className = 'cat-title';
+    title.textContent = g.label;
+    if (g.term) {
+      title.href = groupHash(browseBy, g.term);
+      title.dataset.tax = browseBy;
+      title.dataset.term = g.term;
+    }
+    // View mode on hover: isolate every part of this group in the model.
+    title.onmouseenter = () => { preview = new Set(g.keys); paint(); };
+    title.onmouseleave = () => { preview = null; paint(); };
+    div.appendChild(title);
+    for (const key of g.keys) {
       const b = document.createElement('button');
       b.textContent = labelOf(key);
       b.dataset.key = key;
       b.onclick = () => {
-        if (selected === key) { focused = null; paint(); frame(parts[key].box); } // already open: show whole layer
-        else location.hash = '#/' + key;
+        if (selected === key) { focused = null; paint(); frame(cur.parts[key].box); } // already open: show whole layer
+        else location.hash = partHash(key);
       };
       b.onmouseenter = () => { hovered = key; paint(); };
       b.onmouseleave = () => { hovered = null; paint(); };
-      group.appendChild(b);
+      div.appendChild(b);
     }
-    nav.appendChild(group);
+    nav.appendChild(div);
   }
 }
 
-// ---------- 8. Resize + render loop ----------
+// ---------- 10. Resize + render loop ----------
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   updateFrustum();
@@ -332,6 +503,7 @@ function updateFrustum() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+resize();
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -349,4 +521,22 @@ renderer.setAnimationLoop(() => {
   }
   controls.update();
   renderer.render(scene, camera);
+});
+
+// ---------- 11. Start ----------
+await route();
+
+// Search box: every part of every model, plus the group overviews.
+// Hovering a result highlights that part, if it is in the model on screen.
+initSearch([
+  ...Object.entries(MODELS).flatMap(([id, m]) => Object.entries(m.layers).map(([key, l]) => ({
+    hash: `${id}/${key}`, file: l.article, title: l.label, where: m.label,
+  }))),
+  ...TAX_IDS.flatMap(tax => Object.entries(TAX[tax].terms).filter(([, t]) => t.article).map(([term, t]) => ({
+    hash: `${tax}/${term}`, file: t.article, title: t.label, where: TAX[tax].label,
+  }))),
+], hash => {
+  const key = hash?.startsWith(cur.id + '/') ? hash.slice(cur.id.length + 1) : null;
+  hovered = cur.parts[key] ? key : null;
+  paint();
 });

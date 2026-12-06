@@ -1,0 +1,32 @@
+{
+  "_help": "The ways the site can group model parts. Each taxonomy (systems, disciplines…) is a list of terms. A term can have an overview 'article' (file name in content/articles, without .md). 'aliases' are old names that still work in links. Order here = order in the sidebar. Parts choose their terms in content/models.json.",
+
+  "systems": {
+    "label": "System",
+    "terms": {
+      "Structure":      { "label": "Structure",      "article": "structure", "aliases": ["Construction"] },
+      "Envelope":       { "label": "Envelope",       "article": "envelope" },
+      "Circulation":    { "label": "Circulation",    "article": "circulation" },
+      "Interior":       { "label": "Interior" },
+      "Technical":      { "label": "Technical" },
+      "Urban-fabric":   { "label": "Urban fabric" },
+      "Open-space":     { "label": "Open space" },
+      "Infrastructure": { "label": "Infrastructure" }
+    }
+  },
+
+  "disciplines": {
+    "label": "Discipline",
+    "terms": {
+      "Architecture":           { "label": "Architecture" },
+      "Structural-engineering": { "label": "Structural engineering" },
+      "Fire-safety":            { "label": "Fire safety" },
+      "Building-physics":       { "label": "Building physics" },
+      "Plumbing":               { "label": "Plumbing" },
+      "Electricity":            { "label": "Electricity" },
+      "Landscape":              { "label": "Landscape" },
+      "Urban-planning":         { "label": "Urban planning" },
+      "Transportation":         { "label": "Transportation" }
+    }
+  }
+}

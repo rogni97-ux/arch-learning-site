@@ -14,7 +14,7 @@ files to the visitor's browser, and the browser does all the work.
    │  1. downloads index.html  (the page skeleton)
    │  2. downloads css + js    (the look, and the program)
    │  3. js downloads building.glb       (the 3D model)
-   │  4. js downloads content/layers.json (what each layer is called)
+   │  4. js downloads content/models.json + taxonomies.json (what each layer is called, how parts are grouped)
    │  5. on click: js downloads content/articles/<name>.md and shows it
 ```
 
@@ -37,27 +37,48 @@ Your `.glb` file keeps the layer tree from your modelling software:
 ```
 
 When the model loads, `js/main.js` looks at every surface, walks *up* its tree
-of parent layers, and finds two names: the **category** (e.g. `Envelope`) and
+of parent layers, and finds a pair of names: a **group** (e.g. `Envelope`) and
 the **layer just below it** (e.g. `Windows`). Together they form a key like
 `Envelope/Windows`. All surfaces with the same key become one clickable "part".
+The group name is only used to find the layer; it does not decide the category.
 
-`content/layers.json` then says, for each key, what to call it and which
-article to show:
+`content/models.json` lists every model, and for each key says what to call it,
+which article to show, and which **systems** and **disciplines** it belongs to
+(as many as needed: floor slabs are both Structure and Circulation):
 
 ```json
-"Envelope/Windows": { "label": "Windows", "article": "windows" }
+"Circulation/Floors": { "label": "Floor slabs", "article": "floor-slabs",
+                        "systems": ["Structure", "Circulation"],
+                        "disciplines": ["Structural-engineering", "Building-physics"] }
 ```
 
-**To add a new part:** add a layer in your model (under one of the category
-layers), export the `.glb` again, replace `model/building.glb`, and add one
-line to `layers.json` plus a new `.md` article.
+`content/taxonomies.json` holds the lists themselves (System, Discipline…), in
+sidebar order, with an optional overview article per term. Add a new list there
+and it appears as a new "Browse by" button.
+
+**To add a new part:** add a layer in your model, export the `.glb` again,
+replace the file in `model/`, and add one entry under that model in
+`models.json` plus a new `.md` article.
+
+**To add a new model:** put the `.glb` in `model/` and add an entry under
+`models` in `models.json` (ID, label, file, layers). It appears in the Model
+switcher. Model IDs appear in links (`#/city-block/...`), so never rename them.
+The city block and stair detail are placeholders made of plain boxes by
+`tools/make_placeholder_models.py`; replace them with real models when ready.
+Models exported without outline lines get them drawn automatically.
 
 ## 4. Hover, select, isolate
 
 - **Hover:** every mouse move, the program shoots an invisible ray from the
   camera through the mouse into the scene ("raycasting") and asks which surface
   it hits first. That part glows orange.
-- **Click:** the program changes the web address to e.g. `#/Envelope/Windows`.
+- **Click:** the program changes the web address to e.g. `#/building/Envelope/Windows`.
+- **View modes:** hovering a group title in the sidebar (e.g. STRUCTURE) isolates
+  every part of that group in the model; clicking it keeps it isolated and opens
+  its overview. "Browse by" switches the list between System and Discipline.
+- **Addresses:** `#/building` (a model), `#/building/Envelope/Windows` (a part),
+  `#/building/disciplines/Fire-safety` (a group). Older short links like
+  `#/Envelope/Windows` and `#/Construction` still work.
 - **The address drives everything:** when the address changes, the program
   colours that part orange, makes all others almost transparent ("ghost"),
   moves the camera to frame it, and loads the article.
@@ -76,7 +97,7 @@ The search box (`js/search.js`) downloads every article once when the page
 opens and searches its title, tags and text. Every word you type must appear;
 title matches come first, then tags (e.g. "SI 2378"), then body text. Hovering
 a result highlights that part in the model; Enter or a click opens it. New
-articles are searchable automatically once they are listed in `layers.json`.
+articles are searchable automatically once they are listed in `models.json`.
 
 ## 5. The camera ("isometric")
 

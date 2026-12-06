@@ -12,18 +12,17 @@ let results = []; // what is currently shown
 let active = 0;   // which result the arrow keys point at
 
 // Build the index: download every article once, in the background.
-export async function initSearch(config, onPreview) {
-  const entries = [
-    ...Object.entries(config.layers).map(([key, l]) => ({ hash: key, file: l.article, where: config.categories[key.split('/')[0]].label })),
-    ...Object.entries(config.categories).map(([key, c]) => ({ hash: key, file: c.article, where: 'Category' })),
-  ];
+// entries: [{ hash, file, title, where }] — one per part of every model and
+// per group overview (see the end of main.js).
+export async function initSearch(entries, onPreview) {
+  const files = {}; // the same article can belong to several parts: download it once
+  const read = f => (files[f] ??= fetch(`content/articles/${f}.md`).then(r => (r.ok ? r.text() : '')));
   index = await Promise.all(entries.map(async e => {
-    const res = await fetch(`content/articles/${e.file}.md`);
-    const { meta, body } = parseFrontMatter(res.ok ? await res.text() : '');
+    const { meta, body } = parseFrontMatter(await read(e.file));
     // Strip Markdown symbols so snippets read as plain text.
     const text = body.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/[#*>|_`-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return { hash: e.hash, title: meta.title || e.file, where: e.where, tags: meta.tags || '', text };
+    return { hash: e.hash, title: e.title || meta.title || e.file, where: e.where, tags: meta.tags || '', text };
   }));
 
   input.addEventListener('input', () => { active = 0; update(); });
