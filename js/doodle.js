@@ -7,13 +7,14 @@
 //  the model cannot be turned (the drawing would no longer match it).
 //  Leaving draw mode clears the drawing.
 //
-//  One pen: colour and width are set just below.
+//  Three pen colours (picked in the bar); the width is set just below.
 // =============================================================
 import { icon } from './icons.js';
 import { t } from './i18n.js';
 
-const PEN_COLOUR = '#ffe14d';   // bright yellow: stands out on the dark model and differs from the orange selection
-const PEN_WIDTH = 4;            // in screen pixels
+// Bright shades, so each one stands out on the dimmed dark model.
+const PEN_COLOURS = [['yellow', '#ffe14d'], ['red', '#ff3b30'], ['blue', '#3d9bff']];
+const PEN_WIDTH = 2;            // in screen pixels
 const DIM = 0.5;                // how much darker the model gets while drawing
 
 /**
@@ -32,7 +33,8 @@ export function initDoodle({ glCanvas, render, onChange }) {
   const ctx = layer.getContext('2d');
 
   let on = false;
-  let strokes = [];   // each stroke is a list of [x, y] points in screen pixels
+  let strokes = [];   // each stroke: { colour, pts: [[x, y], …] } in screen pixels
+  let colour = PEN_COLOURS[0][1];
   let current = null;
 
   // ---------- size: match the screen, sharp on high-density displays ----------
@@ -45,9 +47,9 @@ export function initDoodle({ glCanvas, render, onChange }) {
   addEventListener('resize', () => on && fit());
 
   // ---------- drawing ----------
-  function drawStroke(c, pts, scale) {
-    c.strokeStyle = PEN_COLOUR;
-    c.fillStyle = PEN_COLOUR;
+  function drawStroke(c, { colour, pts }, scale) {
+    c.strokeStyle = colour;
+    c.fillStyle = colour;
     c.lineWidth = PEN_WIDTH * scale;
     c.lineCap = c.lineJoin = 'round';
     if (pts.length === 1) { // a tap makes a dot
@@ -70,14 +72,14 @@ export function initDoodle({ glCanvas, render, onChange }) {
   function redraw() {
     ctx.clearRect(0, 0, layer.width, layer.height);
     const s = layer.width / innerWidth;
-    for (const pts of strokes) drawStroke(ctx, pts, s);
+    for (const st of strokes) drawStroke(ctx, st, s);
   }
 
   layer.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     layer.setPointerCapture(e.pointerId);
     current = [[e.clientX, e.clientY]];
-    strokes.push(current);
+    strokes.push({ colour, pts: current });
     redraw();
     updateBar();
   });
@@ -104,6 +106,26 @@ export function initDoodle({ glCanvas, render, onChange }) {
     bar.append(b);
     return b;
   };
+  // Colour swatches
+  const swatches = document.createElement('div');
+  swatches.className = 'pen-colours';
+  swatches.setAttribute('role', 'radiogroup');
+  for (const [name, hex] of PEN_COLOURS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pen-swatch';
+    b.style.setProperty('--c', hex);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', t(name));
+    b.title = t(name);
+    b.onclick = () => { colour = hex; paintSwatches(); };
+    b.dataset.hex = hex;
+    swatches.append(b);
+  }
+  const paintSwatches = () => swatches.querySelectorAll('.pen-swatch')
+    .forEach(b => b.setAttribute('aria-checked', b.dataset.hex === colour));
+  paintSwatches();
+  bar.append(swatches);
   const undoBtn = button('undo', t('undo'), () => { strokes.pop(); redraw(); updateBar(); });
   const clearBtn = button('trash', t('clear'), () => { strokes = []; redraw(); updateBar(); });
   button('download', t('saveImage'), save);
