@@ -7,3 +7,4 @@ The **structure** is the skeleton of the building: the parts that carry loads to
 ## Articles in this category
 
 - [Load-bearing walls](#/Construction/Walls)
+- [Beams](#/article/beams)

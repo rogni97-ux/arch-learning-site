@@ -12,7 +12,9 @@ import { showArticle, hideArticle } from './articles.js';
 import { initSearch } from './search.js';
 import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
+import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
+import './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
@@ -40,7 +42,14 @@ scene.background = new THREE.Color(COLORS.background);
 // An orthographic camera gives the "isometric" look (no perspective).
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); // stencil: needed by the section cut fill
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Phones get a slightly lower resolution: it looks the same on a small screen
+// and needs about half the work per frame.
+const isPhone = () => innerWidth <= 800;
+// The 3D view is redrawn only when needed: invalidate() asks for new frames
+// (see the render loop at the end of this file).
+let dirtyFrames = 2;
+function invalidate(frames = 2) { dirtyFrames = Math.max(dirtyFrames, frames); }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isPhone() ? 1.5 : 2));
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -93,7 +102,7 @@ const saved = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let ghostOpacity = saved('xray', GHOST_OPACITY); // X-ray slider
 let colourMode = saved('colourMode', false);     // colour every part by its group
-let labelsOn = saved('labels', true);            // name tags pinned to parts
+let labelsOn = saved('labels', false);           // name tags pinned to parts (off until switched on)
 // Visitors who asked their system for less motion get instant camera moves.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}
@@ -228,6 +237,7 @@ function tween(ms, fn) {
     const tick = now => {
       const t = Math.min(1, (now - t0) / ms);
       fn(t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+      invalidate();
       if (t < 1) requestAnimationFrame(tick); else done();
     };
     requestAnimationFrame(tick);
@@ -289,11 +299,13 @@ function applyCam({ target, dir, dist, zoom }) {
   camera.position.copy(target).addScaledVector(dir, dist);
   camera.zoom = zoom;
   camera.updateProjectionMatrix();
+  invalidate();
 }
 
 // The part of the screen not covered by the rail, the parts list or the
 // article: the model is centred and fitted inside it. final = where the
 // article panel will end up (it slides in), instead of where it is right now.
+const RAIL_W = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
 function freeArea(final = false) {
   const w = innerWidth;
   if (w <= 800) return { L: 0, R: w };
@@ -301,7 +313,7 @@ function freeArea(final = false) {
   // on the other side.
   const side = document.getElementById('sidebar').getBoundingClientRect();
   const rail = document.getElementById('rail').getBoundingClientRect();
-  const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
+  const railW = RAIL_W;
   const panel = document.getElementById('panel');
   const open = document.body.classList.contains('panel-open');
   const pr = panel.getBoundingClientRect();
@@ -395,6 +407,7 @@ function pick() { return pickHit()?.object.userData.key ?? null; }
 
 // Re-colour every mesh based on the current hover / selection / view mode.
 function paint() {
+  invalidate(); // colours changed: draw a new frame
   if (!cur) return;
   const sel = selectedKeys();
   const visible = preview ?? sel;          // hovering a group title previews that group
@@ -461,6 +474,8 @@ function parseHash(hash) {
     modelId = Object.keys(MODELS).find(id => MODELS[id].layers[segs.join('/')]) ?? modelId;
   }
   const key = segs.join('/');
+  // #/article/<file>: a page not tied to a part (keeps the current model)
+  if (segs[0] === 'article' && segs[1]) return { modelId, key: '', g: null, article: segs[1] };
   const g = TAX[segs[0]] && segs[1] ? findTerm(segs[1], [segs[0]]) : segs.length === 1 ? findTerm(segs[0]) : null;
   return { modelId, key, g };
 }
@@ -468,11 +483,20 @@ function parseHash(hash) {
 let routeId = 0;
 async function route() {
   const me = ++routeId;
-  const { modelId, key, g } = parseHash(location.hash);
+  const { modelId, key, g, article } = parseHash(location.hash);
   await setModel(modelId);
   if (me !== routeId) return; // another click arrived while the model was loading
 
-  if (cur.parts[key]) {
+  if (article) {
+    // ----- a stand-alone article (calculators, topics with no part yet) -----
+    selected = group = focused = null;
+    document.body.classList.add('panel-open');
+    paint();
+    frame(cur.box);
+    const a = settings.articles?.[article];
+    await showArticle({ file: article, title: a ? L(a) : article, crumb: esc(tr('articleWhere')) });
+    decorateLinks();
+  } else if (cur.parts[key]) {
     // ----- one part -----
     selected = key;
     group = null;
@@ -543,7 +567,7 @@ function partList(keys) {
 
 document.getElementById('close').onclick = () => (location.hash = '#/' + cur.id);
 document.getElementById('reset').onclick = () => (location.hash = '#/' + cur.id);
-window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && (location.hash = '#/' + cur.id));
+window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && !doodle.on && (location.hash = '#/' + cur.id));
 
 // ---------- 9. Sidebar: model switcher, "Browse by", and the grouped part list ----------
 function setBrowseBy(tax) {
@@ -593,7 +617,9 @@ function openModelMenu(lv, btn) {
   }
   // Beside the rail at its opened width (it may still be sliding open).
   const r = btn.getBoundingClientRect(), rail = document.getElementById('rail').getBoundingClientRect();
-  const railOpen = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-open')) || 220;
+  // On a phone the rail never widens, so the menu sits right beside the button.
+  const railOpen = isPhone() ? rail.width
+    : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-open')) || 220;
   modelMenu.hidden = false;
   modelMenu.style.top = `${Math.min(r.top, innerHeight - modelMenu.offsetHeight - 12)}px`;
   if (rtl) { modelMenu.style.left = 'auto'; modelMenu.style.right = `${innerWidth - rail.right + railOpen + 8}px`; }
@@ -734,6 +760,11 @@ toggleList.onclick = () => {
   const b = document.body.classList;
   if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
 };
+// Calculators page (ramp, stair, roof drainage), see js/calculators.js
+const calcBtn = document.getElementById('calc-btn');
+calcBtn.innerHTML = `${icon('calc')}<span class="lbl">${tr('calculators')}</span>`;
+calcBtn.title = tr('calculatorsTip');
+calcBtn.onclick = () => (location.hash = '#/article/calculators');
 const resetBtn = document.getElementById('reset');
 resetBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('reset')}</span>`;
 resetBtn.title = tr('reset');
@@ -765,15 +796,28 @@ const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
 
 // Section cut: on/off, direction of the cut, position slider, flip.
+// Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
+const doodle = initDoodle({
+  glCanvas: renderer.domElement,
+  render: () => { updateFrustum(); renderer.render(scene, camera); },
+  onChange: () => { updateToolbar(); resize(); },
+});
+const doodleBtn = document.getElementById('doodle-toggle');
+doodleBtn.onclick = () => doodle.toggle();
 const sectionBtn = document.getElementById('section-toggle');
 const sectionBar = document.getElementById('section-bar');
 sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
 sectionBtn.onclick = () => { section.setOn(!section.on); updateToolbar(); paint(); scheduleLabels(); };
 const cutAxis = document.getElementById('cut-axis');
-for (const [axis, key] of [['y', 'cutPlan'], ['z', 'cutFront'], ['x', 'cutSide']]) {
+// Three compact buttons named the way architects name axes (Z is up),
+// each with an arrow showing which way the cut moves. The full name is the tooltip.
+for (const [axis, name, arrow, key] of [['x', 'X', '↔', 'cutSide'], ['z', 'Y', '⤢', 'cutFront'], ['y', 'Z', '↕', 'cutPlan']]) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = tr(key);
+  b.className = 'axis-btn';
+  b.innerHTML = `<b>${name}</b><span aria-hidden="true">${arrow}</span>`;
+  b.title = tr(key);
+  b.setAttribute('aria-label', `${name}: ${tr(key)}`);
   b.dataset.axis = axis;
   b.onclick = () => { section.setAxis(axis, camera.position); updateToolbar(); scheduleLabels(); };
   cutAxis.appendChild(b);
@@ -795,7 +839,10 @@ function updateToolbar() {
   document.body.classList.toggle('colour-mode', colourMode);
   sectionBtn.classList.toggle('on', section.on);
   sectionBtn.setAttribute('aria-pressed', section.on);
-  sectionBar.hidden = !section.on;
+  sectionBar.hidden = !section.on || doodle.on;
+  doodleBtn.innerHTML = `${icon('pen')}<span>${tr('doodle')}</span>`;
+  doodleBtn.classList.toggle('on', doodle.on);
+  doodleBtn.setAttribute('aria-pressed', doodle.on);
   document.body.classList.toggle('section-on', section.on);
   cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
   const legend = document.getElementById('legend');
@@ -869,7 +916,11 @@ function placeLabels() {
     labelsEl.appendChild(el);
     anchors.push({ key, point, el });
   }
+  // Measure every tag once now, not every frame (reading sizes while moving
+  // things forces the browser to redo the page layout, which is slow).
+  for (const a of anchors) a.w = a.el.offsetWidth || 80;
   moveLabels();
+  invalidate();
 }
 
 // Every frame: put each tag at its pin point, nudging tags that would overlap.
@@ -882,7 +933,7 @@ function moveLabels() {
     return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
   }).sort((p, q) => p.y - q.y);
   for (const it of items) {
-    const w = it.a.el.offsetWidth || 80, h = 24;
+    const w = it.a.w, h = 24;
     let y = it.y - h - 8;
     for (const r of placed) if (it.x < r.x + r.w && it.x + w > r.x && y < r.y + h && y + h > r.y) y = r.y + h + 2;
     placed.push({ x: it.x, y, w });
@@ -933,6 +984,7 @@ window.addEventListener('keydown', e => {
 // ---------- 14. Resize + render loop ----------
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
+  invalidate();
   updateFrustum();
   scheduleLabels();
 }
@@ -949,15 +1001,37 @@ function updateFrustum() {
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
   camera.updateProjectionMatrix();
   // The view bar and legend sit centred under the model.
-  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = `${(L + R) / 2}px`;
+  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = `${(L + R) / 2}px`;
 }
 window.addEventListener('resize', resize);
 resize();
 
+// Draw only when something changed (camera moving, colours, a panel sliding…).
+// Drawing 60 frames a second while nothing moves keeps a phone busy and makes
+// scrolling the article stutter. invalidate() asks for the next frame.
+// Any touch, click, key or slider outside the article may change the view.
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'input', 'keydown']) {
+  addEventListener(ev, e => { if (!e.target.closest?.('#panel')) invalidate(); }, { capture: true, passive: true });
+}
+// Panels sliding in or out move the free area: keep drawing until they stop.
+// (A time limit rather than counting start/end events, which can go missing.)
+let slideUntil = 0;
+const SLIDERS = new Set(['panel', 'sidebar', 'rail']);
+addEventListener('transitionrun', e => {
+  if (SLIDERS.has(e.target.id)) slideUntil = performance.now() + 450;
+});
+const sliding = () => performance.now() < slideUntil;
+// On a phone, an open article covers the model: no need to draw it at all.
+const coveredByArticle = () => isPhone() && document.body.classList.contains('panel-open') &&
+  !document.body.classList.contains('art-tucked') && !document.body.classList.contains('dragging') && !sliding();
+
+let orbiting = false, glideUntil = 0;
+controls.addEventListener('start', () => (orbiting = true));
+controls.addEventListener('end', () => { orbiting = false; glideUntil = performance.now() + 1200; });
+
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  updateFrustum(); // keeps the model centred while the panel slides
   if (anim) {
     anim.t = Math.min(1, anim.t + dt / 0.6);           // 0.6 s animation
     const k = 1 - Math.pow(1 - anim.t, 3);             // ease-out
@@ -970,6 +1044,14 @@ renderer.setAnimationLoop(() => {
     if (anim.t >= 1) { anim = null; scheduleLabels(); }
   }
   controls.update();
+  // While the visitor orbits or zooms, and for a moment after while the view
+  // glides to a stop (damping), keep drawing. (controls.update() alone can
+  // report tiny changes forever, so it is not used to decide.)
+  if (orbiting || performance.now() < glideUntil) invalidate();
+  if (sliding()) invalidate();
+  if (dirtyFrames <= 0 || coveredByArticle()) return;
+  dirtyFrames--;
+  updateFrustum(); // keeps the model centred while the panel slides
   renderer.render(scene, camera);
   const fa = freeArea();
   viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
@@ -978,21 +1060,28 @@ renderer.setAnimationLoop(() => {
   if (lod.dataset.x !== String(lodX)) { lod.dataset.x = lodX; lod.style.left = `${lodX}px`; }
   moveLabels();
 });
+// When the article is pushed aside on a phone, draw the model again.
+new MutationObserver(() => invalidate()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 // ---------- 15. Start ----------
 await route();
 
 // Search box: every part of every model, plus the group overviews.
 // Hovering a result highlights that part, if it is in the model on screen.
-initSearch([
+// (Built when the browser is idle, so it does not slow down the first view.)
+const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 1500));
+idle(() => initSearch([
   ...Object.entries(MODELS).flatMap(([id, m]) => Object.entries(m.layers).map(([key, l]) => ({
     hash: `${id}/${key}`, file: l.article, title: L(l), where: L(m),
   }))),
   ...TAX_IDS.flatMap(tax => Object.entries(TAX[tax].terms).filter(([, x]) => x.article).map(([term, x]) => ({
     hash: `${tax}/${term}`, file: x.article, title: L(x), where: L(TAX[tax]),
   }))),
+  ...Object.entries(settings.articles ?? {}).map(([file, a]) => ({
+    hash: `article/${file}`, file, title: L(a), where: tr('articleWhere'),
+  })),
 ], hash => {
   const key = hash?.startsWith(cur.id + '/') ? hash.slice(cur.id.length + 1) : null;
   hovered = cur.parts[key] ? key : null;
   paint();
-});
+}));

@@ -7,3 +7,4 @@ status: draft
 ## ערכים בקטגוריה זו
 
 - [קירות נושאים](#/Construction/Walls)
+- [קורות](#/article/beams)

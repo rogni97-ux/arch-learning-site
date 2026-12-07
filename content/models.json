@@ -864,5 +864,24 @@
         }
       }
     }
+  },
+  "_help_articles": "'articles' are pages that are not tied to a part of a model (for example calculators, or topics no model shows yet). Open them with #/article/<file>; they are found by the search box.",
+  "articles": {
+    "calculators": {
+      "label": "Calculators",
+      "label_he": "מחשבונים"
+    },
+    "ramps": {
+      "label": "Ramps",
+      "label_he": "רמפות"
+    },
+    "flat-roof-drainage": {
+      "label": "Flat-roof drainage",
+      "label_he": "ניקוז גג שטוח"
+    },
+    "beams": {
+      "label": "Beams",
+      "label_he": "קורות"
+    }
   }
 }
