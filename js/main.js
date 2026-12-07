@@ -41,7 +41,14 @@ scene.background = new THREE.Color(COLORS.background);
 // An orthographic camera gives the "isometric" look (no perspective).
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); // stencil: needed by the section cut fill
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Phones get a slightly lower resolution: it looks the same on a small screen
+// and needs about half the work per frame.
+const isPhone = () => innerWidth <= 800;
+// The 3D view is redrawn only when needed: invalidate() asks for new frames
+// (see the render loop at the end of this file).
+let dirtyFrames = 2;
+function invalidate(frames = 2) { dirtyFrames = Math.max(dirtyFrames, frames); }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isPhone() ? 1.5 : 2));
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -229,6 +236,7 @@ function tween(ms, fn) {
     const tick = now => {
       const t = Math.min(1, (now - t0) / ms);
       fn(t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+      invalidate();
       if (t < 1) requestAnimationFrame(tick); else done();
     };
     requestAnimationFrame(tick);
@@ -290,11 +298,13 @@ function applyCam({ target, dir, dist, zoom }) {
   camera.position.copy(target).addScaledVector(dir, dist);
   camera.zoom = zoom;
   camera.updateProjectionMatrix();
+  invalidate();
 }
 
 // The part of the screen not covered by the rail, the parts list or the
 // article: the model is centred and fitted inside it. final = where the
 // article panel will end up (it slides in), instead of where it is right now.
+const RAIL_W = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
 function freeArea(final = false) {
   const w = innerWidth;
   if (w <= 800) return { L: 0, R: w };
@@ -302,7 +312,7 @@ function freeArea(final = false) {
   // on the other side.
   const side = document.getElementById('sidebar').getBoundingClientRect();
   const rail = document.getElementById('rail').getBoundingClientRect();
-  const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
+  const railW = RAIL_W;
   const panel = document.getElementById('panel');
   const open = document.body.classList.contains('panel-open');
   const pr = panel.getBoundingClientRect();
@@ -396,6 +406,7 @@ function pick() { return pickHit()?.object.userData.key ?? null; }
 
 // Re-colour every mesh based on the current hover / selection / view mode.
 function paint() {
+  invalidate(); // colours changed: draw a new frame
   if (!cur) return;
   const sel = selectedKeys();
   const visible = preview ?? sel;          // hovering a group title previews that group
@@ -886,7 +897,11 @@ function placeLabels() {
     labelsEl.appendChild(el);
     anchors.push({ key, point, el });
   }
+  // Measure every tag once now, not every frame (reading sizes while moving
+  // things forces the browser to redo the page layout, which is slow).
+  for (const a of anchors) a.w = a.el.offsetWidth || 80;
   moveLabels();
+  invalidate();
 }
 
 // Every frame: put each tag at its pin point, nudging tags that would overlap.
@@ -899,7 +914,7 @@ function moveLabels() {
     return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
   }).sort((p, q) => p.y - q.y);
   for (const it of items) {
-    const w = it.a.el.offsetWidth || 80, h = 24;
+    const w = it.a.w, h = 24;
     let y = it.y - h - 8;
     for (const r of placed) if (it.x < r.x + r.w && it.x + w > r.x && y < r.y + h && y + h > r.y) y = r.y + h + 2;
     placed.push({ x: it.x, y, w });
@@ -950,6 +965,7 @@ window.addEventListener('keydown', e => {
 // ---------- 14. Resize + render loop ----------
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
+  invalidate();
   updateFrustum();
   scheduleLabels();
 }
@@ -971,10 +987,32 @@ function updateFrustum() {
 window.addEventListener('resize', resize);
 resize();
 
+// Draw only when something changed (camera moving, colours, a panel sliding…).
+// Drawing 60 frames a second while nothing moves keeps a phone busy and makes
+// scrolling the article stutter. invalidate() asks for the next frame.
+// Any touch, click, key or slider outside the article may change the view.
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'input', 'keydown']) {
+  addEventListener(ev, e => { if (!e.target.closest?.('#panel')) invalidate(); }, { capture: true, passive: true });
+}
+// Panels sliding in or out move the free area: keep drawing until they stop.
+// (A time limit rather than counting start/end events, which can go missing.)
+let slideUntil = 0;
+const SLIDERS = new Set(['panel', 'sidebar', 'rail']);
+addEventListener('transitionrun', e => {
+  if (SLIDERS.has(e.target.id)) slideUntil = performance.now() + 450;
+});
+const sliding = () => performance.now() < slideUntil;
+// On a phone, an open article covers the model: no need to draw it at all.
+const coveredByArticle = () => isPhone() && document.body.classList.contains('panel-open') &&
+  !document.body.classList.contains('art-tucked') && !document.body.classList.contains('dragging') && !sliding();
+
+let orbiting = false, glideUntil = 0;
+controls.addEventListener('start', () => (orbiting = true));
+controls.addEventListener('end', () => { orbiting = false; glideUntil = performance.now() + 1200; });
+
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  updateFrustum(); // keeps the model centred while the panel slides
   if (anim) {
     anim.t = Math.min(1, anim.t + dt / 0.6);           // 0.6 s animation
     const k = 1 - Math.pow(1 - anim.t, 3);             // ease-out
@@ -987,6 +1025,14 @@ renderer.setAnimationLoop(() => {
     if (anim.t >= 1) { anim = null; scheduleLabels(); }
   }
   controls.update();
+  // While the visitor orbits or zooms, and for a moment after while the view
+  // glides to a stop (damping), keep drawing. (controls.update() alone can
+  // report tiny changes forever, so it is not used to decide.)
+  if (orbiting || performance.now() < glideUntil) invalidate();
+  if (sliding()) invalidate();
+  if (dirtyFrames <= 0 || coveredByArticle()) return;
+  dirtyFrames--;
+  updateFrustum(); // keeps the model centred while the panel slides
   renderer.render(scene, camera);
   const fa = freeArea();
   viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
@@ -995,13 +1041,17 @@ renderer.setAnimationLoop(() => {
   if (lod.dataset.x !== String(lodX)) { lod.dataset.x = lodX; lod.style.left = `${lodX}px`; }
   moveLabels();
 });
+// When the article is pushed aside on a phone, draw the model again.
+new MutationObserver(() => invalidate()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 // ---------- 15. Start ----------
 await route();
 
 // Search box: every part of every model, plus the group overviews.
 // Hovering a result highlights that part, if it is in the model on screen.
-initSearch([
+// (Built when the browser is idle, so it does not slow down the first view.)
+const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 1500));
+idle(() => initSearch([
   ...Object.entries(MODELS).flatMap(([id, m]) => Object.entries(m.layers).map(([key, l]) => ({
     hash: `${id}/${key}`, file: l.article, title: L(l), where: L(m),
   }))),
@@ -1015,4 +1065,4 @@ initSearch([
   const key = hash?.startsWith(cur.id + '/') ? hash.slice(cur.id.length + 1) : null;
   hovered = cur.parts[key] ? key : null;
   paint();
-});
+}));

@@ -339,4 +339,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .art-tucked .edge-handle.right .icon { transform: scaleX(-1); }
 
   #toolbar { bottom: 10px; }
+
+  /* Smoothness on phones: blurring what is behind a panel is expensive, so
+     panels are simply opaque; drawers get their own layer for sliding; the
+     article scrolls without dragging the page along. */
+  #rail, #sidebar, #lod, #toolbar, #section-bar, #model-menu { backdrop-filter: none; }
+  #toolbar, #lod, #section-bar { background: rgba(30, 33, 37, .97); }
+  #rail, #sidebar, #panel { will-change: transform; }
+  #panel { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; contain: layout paint;
+    box-shadow: -4px 0 14px rgba(0, 0, 0, .35); }
 }
