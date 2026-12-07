@@ -66,8 +66,10 @@ export function createSection(renderer, scene) {
   function setClipping(enable) {
     model?.root.traverse(o => {
       if (!o.material || o.userData.isStencil) return;
-      o.material.clippingPlanes = enable ? planes : null;
-      o.material.needsUpdate = true;
+      for (const mat of [].concat(o.material)) {   // a layer has two materials (see main.js)
+        mat.clippingPlanes = enable ? planes : null;
+        mat.needsUpdate = true;
+      }
     });
   }
 
