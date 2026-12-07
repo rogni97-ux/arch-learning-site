@@ -101,7 +101,7 @@ const saved = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let ghostOpacity = saved('xray', GHOST_OPACITY); // X-ray slider
 let colourMode = saved('colourMode', false);     // colour every part by its group
-let labelsOn = saved('labels', true);            // name tags pinned to parts
+let labelsOn = saved('labels', false);           // name tags pinned to parts (off until switched on)
 // Visitors who asked their system for less motion get instant camera moves.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}

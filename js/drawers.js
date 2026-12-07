@@ -27,8 +27,15 @@ const articleWidth = () => panel.offsetWidth;
 // (body.panel-open, set by main.js); "tucked" means pushed out of the way.
 const isMenuOpen = () => body.classList.contains('menu-open');
 const isArticleOpen = () => body.classList.contains('panel-open') && !body.classList.contains('art-tucked');
-export const setMenu = open => body.classList.toggle('menu-open', open);
-const setArticle = open => body.classList.toggle('art-tucked', !open);
+// Only one drawer is open at a time: opening one tucks the other away.
+export const setMenu = open => {
+  body.classList.toggle('menu-open', open);
+  if (open) body.classList.add('art-tucked');
+};
+const setArticle = open => {
+  body.classList.toggle('art-tucked', !open);
+  if (open) body.classList.remove('menu-open');
+};
 
 // ---------- the two handles ----------
 function makeHandle(id, side, iconName, label) {
@@ -101,7 +108,6 @@ function dragGesture(el, { drawer, handle }) {
       } else if (!mode && handle && ev.type === 'pointerup') {
         // A tap on a handle: toggle its drawer.
         drawer === 'menu' ? setMenu(!isMenuOpen()) : setArticle(!isArticleOpen());
-        if (drawer === 'menu' && isMenuOpen()) setArticle(false);
       }
     };
     addEventListener('pointermove', move);

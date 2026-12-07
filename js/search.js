@@ -28,8 +28,11 @@ export async function initSearch(entries, onPreview) {
 
   input.addEventListener('input', () => { active = 0; update(); });
   input.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown') active = Math.min(active + 1, results.length - 1);
-    else if (e.key === 'ArrowUp') active = Math.max(active - 1, 0);
+    // On phones the list grows upwards from the search bar, so the keys swap.
+    const upward = getComputedStyle(list).flexDirection === 'column-reverse';
+    const key = upward ? { ArrowDown: 'ArrowUp', ArrowUp: 'ArrowDown' }[e.key] ?? e.key : e.key;
+    if (key === 'ArrowDown') active = Math.min(active + 1, results.length - 1);
+    else if (key === 'ArrowUp') active = Math.max(active - 1, 0);
     else if (e.key === 'Enter' && results[active]) return open(results[active]);
     else if (e.key === 'Escape') { input.value = ''; update(); return input.blur(); }
     else return;
