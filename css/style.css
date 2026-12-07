@@ -356,6 +356,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .edge-handle.right { border-radius: 12px 0 0 12px; display: none; right: calc(var(--art-p) * var(--art-w)); }
   .panel-open .edge-handle.right { display: grid; }
   .art-tucked .edge-handle.right .icon { transform: scaleX(-1); }
+  .edge-handle.pulse { animation: handle-pulse .9s ease 2; }
+  @keyframes handle-pulse { 50% { transform: translateX(-8px); box-shadow: 0 0 0 6px rgba(255, 122, 0, .35); } }
   /* Only one drawer at a time, so only one handle shows while a drawer is open:
      the two handles never sit on top of each other. */
   .menu-open .edge-handle.right,
@@ -377,6 +379,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
      article scrolls without dragging the page along. */
   #rail, #sidebar, #lod, #toolbar, #section-bar, #model-menu { backdrop-filter: none; }
   #toolbar, #lod, #section-bar { background: rgba(30, 33, 37, .97); }
+
+  /* Scale ladder: bottom corner, just above the bottom bar (lifted further while
+     the section or draw bar is showing, so it never covers them) */
+  #lod { top: auto !important; left: auto !important; right: 10px; bottom: 64px; transition: bottom .2s ease; }
+  [dir=rtl] #lod { right: auto; left: 10px !important; }
+  body:has(#section-bar:not([hidden])) #lod, body:has(#doodle-bar:not([hidden])) #lod { bottom: 112px; }
   #rail, #sidebar, #panel { will-change: transform; }
   #panel { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; contain: layout paint;
     box-shadow: -4px 0 14px rgba(0, 0, 0, .35); }

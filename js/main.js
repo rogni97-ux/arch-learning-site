@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
-import './drawers.js'; // phone layout: menu and article as swipe-in drawers
+import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
@@ -90,7 +90,7 @@ const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roug
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
 let anim = null;      // current camera animation
 let focusBox = null;  // box of the element just clicked, to zoom to
-let focused = null;   // Set of the clicked element's objects (shown bright orange)
+let focused = null;   // { key, el }: the clicked element (shown bright orange)
 let hovered = null;   // part key under the mouse
 let selected = null;  // part key currently isolated, e.g. "Envelope/Windows"
 let group = null;     // group currently isolated: { tax, term, keys: Set }
@@ -128,42 +128,108 @@ async function loadModel(id) {
   const root = gltf.scene;
   const parts = {};   // "Envelope/Windows" -> { meshes: [], lines: [], box }
 
-  // Every surface gets crisp outline edges drawn here (where two faces meet
-  // at more than EDGE_ANGLE degrees). Outline lines exported with the model,
-  // if any, are hidden so all models look the same.
-  const objects = [];
-  root.traverse(o => { if (o.isMesh || o.isLine) objects.push(o); });
-  const edgeCache = new Map();
-  for (const obj of objects) {
-    if (obj.isLine) { obj.visible = false; continue; }
-    const key = findLayerKey(obj, cfg);
-    obj.userData.key = key;
-    const isGlass = cfg.layers[key]?.material === 'glass';
-    obj.material = (isGlass ? glassMaterial : baseMaterial).clone();
-    // Glass panes are single sheets, not solids: the section tool must not fill them.
-    obj.userData.noCap = isGlass;
-    // Push surfaces back a hair so the edge lines draw cleanly on top.
-    obj.material.polygonOffset = true;
-    obj.material.polygonOffsetFactor = 1;
-    obj.material.polygonOffsetUnits = 1;
-    obj.userData.baseColor = obj.material.color.getHex();
-    if (!edgeCache.has(obj.geometry)) edgeCache.set(obj.geometry, new THREE.EdgesGeometry(obj.geometry, EDGE_ANGLE));
-    const edges = new THREE.LineSegments(edgeCache.get(obj.geometry), lineMaterial.clone());
-    edges.userData = { key, baseColor: COLORS.edges };
-    edges.raycast = () => {}; // outlines are never clicked
-    obj.add(edges);
-    if (!key) continue;
-    const p = (parts[key] ??= { meshes: [], lines: [] });
-    p.meshes.push(obj);
-    p.lines.push(edges);
-  }
+  // Sort every surface into its layer. Outline lines exported with the
+  // model, if any, are dropped: crisp edges are drawn below instead, so all
+  // models look the same.
+  root.updateMatrixWorld(true);
+  const surfaces = {};  // "Envelope/Windows" -> [mesh, …]
+  const drop = [];
+  root.traverse(o => {
+    if (o.isLine) drop.push(o);
+    if (!o.isMesh) return;
+    const key = findLayerKey(o, cfg);
+    if (key) (surfaces[key] ??= []).push(o);
+    drop.push(o);
+  });
+  const box = new THREE.Box3().setFromObject(root);
+  drop.forEach(o => o.removeFromParent());
 
-  // Bounding boxes, used to frame the camera.
-  for (const p of Object.values(parts)) {
-    p.box = new THREE.Box3();
-    p.meshes.forEach(m => p.box.expandByObject(m));
+  // SPEED: a model exported from Rhino can hold thousands of small surfaces.
+  // Drawn one by one (plus an outline each) that is thousands of draw calls
+  // per frame, which is what makes a phone lag; the triangle count itself is
+  // small. So each layer is merged into ONE surface mesh and ONE outline
+  // mesh. Each element (e.g. one window) keeps its own triangle range, so
+  // clicking still zooms to that element and paints it bright orange.
+  const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  for (const [key, list] of Object.entries(surfaces)) {
+    const isGlass = cfg.layers[key]?.material === 'glass';
+    const layerBox = new THREE.Box3();
+    list.forEach(m => layerBox.expandByObject(m));
+    const layerSize = layerBox.getSize(new THREE.Vector3()).length();
+    // Which element is each surface part of? Its parent group (a window =
+    // frame + glass + sill), unless that group is nearly the whole layer.
+    const elementOf = m => {
+      const parent = m.parent;
+      if (!parent || parent.name || parent === root) return m;
+      parent.userData.size ??= new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3()).length();
+      return parent.userData.size > layerSize * 0.4 ? m : parent;
+    };
+    const byElement = new Map();
+    for (const m of list) {
+      const el = elementOf(m);
+      if (!byElement.has(el)) byElement.set(el, []);
+      byElement.get(el).push(m);
+    }
+    // Copy the triangles and outlines of each element, one after another.
+    const pos = [], nrm = [], edge = [], elements = [];
+    const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
+    for (const meshes of byElement.values()) {
+      const el = { tri: pos.length / 9, line: edge.length / 3, box: new THREE.Box3() };
+      for (const m of meshes) {
+        mat.multiplyMatrices(toRoot, m.matrixWorld);
+        nmat.getNormalMatrix(mat);
+        let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+        if (!g.attributes.normal) { g = g === m.geometry ? g.clone() : g; g.computeVertexNormals(); }
+        const P = g.attributes.position, N = g.attributes.normal;
+        for (let i = 0; i < P.count; i++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z); el.box.expandByPoint(v);
+          v.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize(); nrm.push(v.x, v.y, v.z);
+        }
+        const E = new THREE.EdgesGeometry(m.geometry, EDGE_ANGLE).attributes.position;
+        for (let i = 0; i < E.count; i++) { v.fromBufferAttribute(E, i).applyMatrix4(mat); edge.push(v.x, v.y, v.z); }
+      }
+      el.triEnd = pos.length / 9;
+      el.lineEnd = edge.length / 3;
+      el.box.applyMatrix4(root.matrixWorld);
+      elements.push(el);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
+    // Two materials each: [0] the layer, [1] the clicked element (see paint()).
+    const surfaceMat = () => {
+      const m = (isGlass ? glassMaterial : baseMaterial).clone();
+      // Push surfaces back a hair so the edge lines draw cleanly on top.
+      m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
+      return m;
+    };
+    const mesh = new THREE.Mesh(geo, [surfaceMat(), surfaceMat()]);
+    mesh.userData = { key, baseColor: mesh.material[0].color.getHex(), noCap: isGlass }; // glass panes are sheets: no section fill
+    const lines = new THREE.LineSegments(lineGeo, [lineMaterial.clone(), lineMaterial.clone()]);
+    lines.userData = { key, baseColor: COLORS.edges };
+    lines.raycast = () => {}; // outlines are never clicked
+    root.add(mesh, lines);
+    setFocusRange(mesh, null);
+    // A few points spread over the layer, where its name tag may sit.
+    const step = Math.max(1, Math.floor(elements.length / 12));
+    const anchors = elements.filter((_, i) => i % step === 0).map(e => e.box.getCenter(new THREE.Vector3()));
+    parts[key] = { meshes: [mesh], lines: [lines], elements, anchors, box: layerBox };
   }
-  return (loaded[id] = { id, cfg, root, parts, box: new THREE.Box3().setFromObject(root) });
+  return (loaded[id] = { id, cfg, root, parts, box });
+}
+
+// Paint one element of a merged layer with the second material: the layer's
+// triangles (and outline) are split into before / element / after.
+function setFocusRange(obj, el) {
+  const g = obj.geometry, isLine = obj.isLine;
+  const total = g.attributes.position.count;
+  const [s, e] = !el ? [total, total] : isLine ? [el.line, el.lineEnd] : [el.tri * 3, el.triEnd * 3];
+  g.clearGroups();
+  if (s > 0) g.addGroup(0, s, 0);
+  if (e > s) g.addGroup(s, e - s, 1);
+  if (total > e) g.addGroup(e, total - e, 0);
 }
 
 // Walk up from a surface through its parent groups and find a pair of
@@ -371,25 +437,22 @@ renderer.domElement.addEventListener('pointerup', e => {
   const key = hit?.object.userData.key ?? null;
   if (!key) { if (selected || group) location.hash = '#/' + cur.id; return; } // empty space = deselect
   // Zoom to the element that was clicked (e.g. one window), not the whole layer.
-  const el = elementOf(hit.object);
-  focusBox = new THREE.Box3().setFromObject(el);
-  focused = new Set();
-  el.traverse(o => focused.add(o));
+  const el = elementAt(key, hit.faceIndex);
+  focusBox = el.box.clone();
+  focused = { key, el };
   if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; paint(); } // same layer
-  else location.hash = partHash(key);  // the URL drives selection (see route())
+  else { peekArticle(); location.hash = partHash(key); } // the URL drives selection (see route())
 });
 
 // The clicked surface is often one face of a bigger element (a window is
-// frame + glass + sill). Its parent group usually holds the whole element,
-// so we frame that, unless the parent is the entire layer.
-function elementOf(mesh) {
-  const parent = mesh.parent;
-  if (!parent || parent.name || parent === cur.root) return mesh; // named groups are layers
-  // Some groups hold a whole facade; if the group is nearly as big as the
-  // layer, use just the clicked surface instead.
-  const groupSize = new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3()).length();
-  const layerSize = cur.parts[mesh.userData.key].box.getSize(new THREE.Vector3()).length();
-  return groupSize > layerSize * 0.4 ? mesh : parent;
+// frame + glass + sill). loadModel() grouped each element's triangles
+// together (its parent group, unless that group is nearly the whole layer);
+// find the element that holds the clicked triangle.
+function elementAt(key, face) {
+  const els = cur.parts[key].elements;
+  let lo = 0, hi = els.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (els[mid].tri <= face) lo = mid; else hi = mid - 1; }
+  return els[lo];
 }
 
 // Which parts are isolated right now (null = the whole model is shown).
@@ -415,23 +478,26 @@ function paint() {
     const strong = visible?.has(key);
     const isHover = key === hovered && !sel?.has(key);
     const ghost = visible && !strong;
+    // When one element was clicked, the rest of its layer turns dark orange.
+    const focusEl = selected && focused?.key === key ? focused.el : null;
     for (const m of [...p.meshes, ...p.lines]) {
-      const mat = m.material;
-      // When one element was clicked, the rest of its layer turns dark orange.
-      const selColor = selected && focused && !focused.has(m) ? COLORS.selectedDim : COLORS.selected;
-      if (m.isLine) {
-        mat.color.setHex(strong ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
-      } else {
-        const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
-        mat.color.setHex(strong ? selColor : base);
-        mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
-        mat.emissiveIntensity = 0.35;
-      }
-      // Switching transparency needs a shader rebuild, so flag it only on change.
-      if (mat.transparent !== !!ghost) mat.needsUpdate = true;
-      mat.transparent = !!ghost;
-      mat.opacity = ghost ? ghostOpacity : 1;
-      mat.depthWrite = !ghost;
+      setFocusRange(m, focusEl);
+      m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
+        const selColor = focusEl && i === 0 ? COLORS.selectedDim : COLORS.selected;
+        if (m.isLine) {
+          mat.color.setHex(strong ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
+        } else {
+          const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
+          mat.color.setHex(strong ? selColor : base);
+          mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
+          mat.emissiveIntensity = 0.35;
+        }
+        // Switching transparency needs a shader rebuild, so flag it only on change.
+        if (mat.transparent !== !!ghost) mat.needsUpdate = true;
+        mat.transparent = !!ghost;
+        mat.opacity = ghost ? ghostOpacity : 1;
+        mat.depthWrite = !ghost;
+      });
     }
   }
   document.querySelectorAll('#layer-list button').forEach(b =>
@@ -892,12 +958,9 @@ function placeLabels() {
     const p = cur.parts[key];
     // Try a few surfaces of the part; keep the first point that is on screen
     // and not hidden behind another part.
-    const step = Math.max(1, Math.floor(p.meshes.length / 12));
     let point = null;
-    for (let i = 0; i < p.meshes.length && !point; i += step) {
-      const m = p.meshes[i];
-      m.userData.center ??= new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
-      ndc.copy(m.userData.center).project(camera);
+    for (let i = 0; i < p.anchors.length && !point; i++) {
+      ndc.copy(p.anchors[i]).project(camera);
       const sx = (ndc.x + 1) / 2 * innerWidth, sy = (1 - ndc.y) / 2 * innerHeight;
       if (sx < L + 20 || sx > R - 60 || sy < 20 || sy > innerHeight - 90) continue;
       raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
@@ -910,7 +973,7 @@ function placeLabels() {
     el.className = 'label';
     const c = colourMode && partColor(key);
     el.innerHTML = `<i${c ? ` style="background:${hex(c)}"` : ''}></i>${esc(labelOf(key))}`;
-    el.onclick = () => (location.hash = partHash(key));
+    el.onclick = () => { peekArticle(); location.hash = partHash(key); };
     el.onmouseenter = () => { hovered = key; paint(); };
     el.onmouseleave = () => { hovered = null; paint(); };
     labelsEl.appendChild(el);

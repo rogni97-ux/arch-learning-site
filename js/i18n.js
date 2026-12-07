@@ -7,6 +7,9 @@
 //  To add a language: add a block below and a folder content/articles/<code>/.
 // =============================================================
 
+// View cube face names: English in every language, as on CAD/BIM tools.
+const TEXT_CUBE_EN = { top: 'TOP', bottom: 'BOTTOM', front: 'FRONT', back: 'BACK', right: 'RIGHT', left: 'LEFT' };
+
 const TEXT = {
   en: {
     title: 'Building Anatomy · Interactive learning',
@@ -68,7 +71,7 @@ const TEXT = {
     cutFlip: 'Flip',
     cutFlipTip: 'Keep the other side',
     cutPosition: 'Cut position',
-    cube: { top: 'TOP', bottom: 'BOTTOM', front: 'FRONT', back: 'BACK', right: 'RIGHT', left: 'LEFT' },
+    cube: TEXT_CUBE_EN,
     cubeTip: 'Click a face, edge or corner to turn the view',
     welcomeTitle: 'Explore the building',
     welcomeText: 'Learn how a building works by taking it apart: every part links to a short article.',
@@ -139,7 +142,7 @@ const TEXT = {
     cutFlip: 'היפוך',
     cutFlipTip: 'הצגת הצד השני',
     cutPosition: 'מיקום החתך',
-    cube: { top: 'עליון', bottom: 'תחתון', front: 'חזית', back: 'עורף', right: 'ימין', left: 'שמאל' },
+    cube: TEXT_CUBE_EN, // the view cube keeps its English face names (TOP, FRONT…) in every language
     cubeTip: 'לחצו על פאה, מקצוע או פינה כדי לסובב את התצוגה',
     welcomeTitle: 'גלו את הבניין',
     welcomeText: 'למדו איך בניין עובד על ידי פירוקו לחלקים: כל חלק מוביל לערך קצר.',
