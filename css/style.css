@@ -236,23 +236,29 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 }
 
 /* ---------- Section cut bar (above the bottom bar when the cut is on) ---------- */
-#section-bar { position: fixed; bottom: calc(var(--gap) + 52px); transform: translateX(-50%); z-index: 4;
+#section-bar, #doodle-bar { position: fixed; bottom: calc(var(--gap) + 52px); transform: translateX(-50%); z-index: 4;
   display: flex; align-items: center; gap: 8px; padding: 6px; font-size: 12px;
   background: rgba(30, 33, 37, .92); backdrop-filter: blur(6px); border-radius: 12px; }
-#section-bar[hidden] { display: none; }
-#section-bar button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0;
+#section-bar[hidden], #doodle-bar[hidden] { display: none; }
+#section-bar button, #doodle-bar button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0;
   border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
-#section-bar button:hover { background: rgba(255, 122, 0, .12); }
-#section-bar button.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
-#section-bar .icon { width: 16px; height: 16px; }
+#section-bar button:hover, #doodle-bar button:hover { background: rgba(255, 122, 0, .12); }
+#section-bar button.on, #doodle-bar button.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
+#section-bar .icon, #doodle-bar .icon { width: 16px; height: 16px; }
 #cut-pos { width: 160px; accent-color: var(--accent); }
+/* Draw mode (js/doodle.js): the drawing layer dims the model under it */
+#doodle { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 3; touch-action: none; cursor: crosshair;
+  background: rgba(0, 0, 0, var(--dim, .5)); }
+#doodle[hidden] { display: none; }
+#doodle-bar button:disabled { opacity: .4; cursor: default; background: none; }
+.doodling #labels { display: none; }
 #section-bar .axis-btn { gap: 3px; padding: 0 9px; }
 #section-bar .axis-btn b { font-size: 13px; }
 #section-bar .axis-btn span { font-size: 15px; line-height: 1; }
 @media (max-width: 800px) {
   #section-bar { max-width: calc(100vw - 20px); gap: 4px; }
   #cut-pos { width: auto; flex: 1 1 60px; min-width: 60px; }
-  #cut-flip span { display: none; }
+  #cut-flip span, #doodle-bar button:not(:last-child) span { display: none; }
 }
 .section-on #legend { bottom: calc(var(--gap) + 100px); }
 

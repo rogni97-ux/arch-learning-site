@@ -12,6 +12,7 @@ import { showArticle, hideArticle } from './articles.js';
 import { initSearch } from './search.js';
 import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
+import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
 import './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
@@ -566,7 +567,7 @@ function partList(keys) {
 
 document.getElementById('close').onclick = () => (location.hash = '#/' + cur.id);
 document.getElementById('reset').onclick = () => (location.hash = '#/' + cur.id);
-window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && (location.hash = '#/' + cur.id));
+window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && !doodle.on && (location.hash = '#/' + cur.id));
 
 // ---------- 9. Sidebar: model switcher, "Browse by", and the grouped part list ----------
 function setBrowseBy(tax) {
@@ -793,6 +794,14 @@ const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
 
 // Section cut: on/off, direction of the cut, position slider, flip.
+// Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
+const doodle = initDoodle({
+  glCanvas: renderer.domElement,
+  render: () => { updateFrustum(); renderer.render(scene, camera); },
+  onChange: () => { updateToolbar(); resize(); },
+});
+const doodleBtn = document.getElementById('doodle-toggle');
+doodleBtn.onclick = () => doodle.toggle();
 const sectionBtn = document.getElementById('section-toggle');
 const sectionBar = document.getElementById('section-bar');
 sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
@@ -828,7 +837,10 @@ function updateToolbar() {
   document.body.classList.toggle('colour-mode', colourMode);
   sectionBtn.classList.toggle('on', section.on);
   sectionBtn.setAttribute('aria-pressed', section.on);
-  sectionBar.hidden = !section.on;
+  sectionBar.hidden = !section.on || doodle.on;
+  doodleBtn.innerHTML = `${icon('pen')}<span>${tr('doodle')}</span>`;
+  doodleBtn.classList.toggle('on', doodle.on);
+  doodleBtn.setAttribute('aria-pressed', doodle.on);
   document.body.classList.toggle('section-on', section.on);
   cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
   const legend = document.getElementById('legend');
@@ -987,7 +999,7 @@ function updateFrustum() {
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
   camera.updateProjectionMatrix();
   // The view bar and legend sit centred under the model.
-  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = `${(L + R) / 2}px`;
+  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = `${(L + R) / 2}px`;
 }
 window.addEventListener('resize', resize);
 resize();
