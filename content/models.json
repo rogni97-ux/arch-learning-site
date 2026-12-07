@@ -878,6 +878,10 @@
     "flat-roof-drainage": {
       "label": "Flat-roof drainage",
       "label_he": "ניקוז גג שטוח"
+    },
+    "beams": {
+      "label": "Beams",
+      "label_he": "קורות"
     }
   }
 }

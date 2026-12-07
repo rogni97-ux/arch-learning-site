@@ -33,6 +33,10 @@ const TXT = {
     thick: 'Thick screed: check the extra weight and the door threshold / parapet heights.',
     cm: 'cm', m: 'm', pct: '%', deg: '°',
     drain: 'drain', water: 'water flow', slab: 'roof slab', screed: 'sloped screed',
+    span: 'Span (clear length)', material: 'Material', concrete: 'Reinforced concrete', steel: 'Steel',
+    ratioIn: 'Depth = span ÷', depth: 'Beam depth', width: 'Suggested width', profile: 'Nearest steel profile',
+    beamNote: 'Rule of thumb for a first sketch only. The real size comes from the structural engineer (loads, supports, deflection).',
+    beamLong: 'Long span: consider a deeper beam, a frame, or an extra support.',
   },
   he: {
     rise: 'הפרש גובה', run: 'אורך אופקי', slope: 'שיפוע', length: 'אורך הרמפה (לאורך השיפוע)',
@@ -53,6 +57,10 @@ const TXT = {
     thick: 'שכבת שיפועים עבה: לבדוק משקל נוסף וגובה סף / מעקה.',
     cm: 'ס״מ', m: 'מ׳', pct: '%', deg: '°',
     drain: 'מחסום', water: 'זרימת מים', slab: 'תקרת גג', screed: 'בטון שיפועים',
+    span: 'מפתח (אורך חופשי)', material: 'חומר', concrete: 'בטון מזוין', steel: 'פלדה',
+    ratioIn: 'עומק = מפתח ÷', depth: 'עומק הקורה', width: 'רוחב מוצע', profile: 'פרופיל פלדה קרוב',
+    beamNote: 'כלל אצבע לסקיצה ראשונה בלבד. המידה האמיתית נקבעת על ידי מהנדס הקונסטרוקציה (עומסים, סמכים, שקיעה).',
+    beamLong: 'מפתח ארוך: כדאי לשקול קורה עמוקה יותר, מסגרת או סמך נוסף.',
   },
 };
 const T = () => TXT[lang] ?? TXT.en;
@@ -64,7 +72,7 @@ const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toLocaleString(lang === 'he' ?
 // Fill every <div data-calc="..."> inside an article.
 export function mountCalculators(root) {
   root.querySelectorAll('[data-calc]').forEach(el => {
-    const make = { ramp: rampCalc, stair: stairCalc, drainage: drainageCalc }[el.dataset.calc];
+    const make = { ramp: rampCalc, stair: stairCalc, drainage: drainageCalc, beam: beamCalc }[el.dataset.calc];
     if (make) { el.classList.add('calc'); make(el); }
   });
 }
@@ -233,4 +241,83 @@ function drainageCalc(el) {
     </svg>`);
   }
   update('end');
+}
+
+// ---------- 4. Beam depth (rule of thumb): concrete span/10, steel span/20 ----------
+// Common European steel I-beams (IPE), height in mm, to suggest the nearest one.
+const IPE = [80, 100, 120, 140, 160, 180, 200, 220, 240, 270, 300, 330, 360, 400, 450, 500, 550, 600];
+const RATIO = { concrete: 10, steel: 20 };
+
+function beamCalc(el) {
+  const t = T();
+  let material = 'concrete';
+  // A material switch above the number fields.
+  const box = document.createElement('div');
+  el.append(box);
+  const f = form(box, [
+    { id: 'span', label: t.span, unit: t.m, value: 6 },
+    { id: 'ratio', label: t.ratioIn, unit: '', value: RATIO.concrete, min: 1 },
+  ], () => update());
+  const sw = document.createElement('div');
+  sw.className = 'calc-switch';
+  sw.setAttribute('role', 'radiogroup');
+  sw.setAttribute('aria-label', t.material);
+  sw.innerHTML = ['concrete', 'steel'].map(m =>
+    `<button type="button" role="radio" data-m="${m}" aria-checked="${m === material}">${t[m]}</button>`).join('');
+  el.prepend(sw);
+  sw.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    material = b.dataset.m;
+    sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b));
+    f.set('ratio', RATIO[material], 0); // switching material resets the rule of thumb
+    update();
+  });
+
+  function update() {
+    const L = f.get('span'), n = f.get('ratio');
+    const h = L / n * 100;                       // depth in cm
+    const rows = [[t.depth, `${fmt(h, 0)} ${t.cm}`]];
+    let w, label;
+    if (material === 'concrete') {
+      // Width about half the depth, rounded up to 5 cm, at least 20 cm.
+      w = Math.max(20, Math.ceil(h / 2 / 5) * 5);
+      rows.push([t.width, `${w} ${t.cm}`]);
+      label = `${fmt(Math.ceil(h / 5) * 5, 0)} × ${w} ${t.cm}`;
+    } else {
+      const ipe = IPE.find(x => x >= h * 10) ?? IPE[IPE.length - 1];
+      w = ipe / 20; // IPE flanges are about half as wide as tall (in cm here)
+      rows.push([t.profile, `IPE ${ipe}`]);
+      label = `IPE ${ipe}`;
+    }
+    f.out(rows);
+    const long = material === 'concrete' ? L > 10 : L > 16;
+    f.note(long ? `${t.beamLong} ${t.beamNote}` : t.beamNote, long ? 'warn' : 'ok');
+
+    // Drawing: side view on two supports, depth to scale with the span,
+    // and the cross-section beside it.
+    const W = 460, H = 190, pad = 30, secW = 90;
+    const sx = (W - pad * 2 - secW - 20) / L;     // px per metre
+    const hd = Math.max(3, (h / 100) * sx);        // depth in px, same scale
+    const x0 = pad, x1 = pad + L * sx, y0 = 70;
+    const col = material === 'concrete' ? '#c8ccd1' : '#7d8794';
+    // Cross-section, drawn larger (its own scale) so the shape reads.
+    const cs = Math.min(70 / h, 70 / Math.max(w, 1)) * 1;
+    const ch = h * cs, cw = (material === 'concrete' ? w : w) * cs;
+    const cx = W - pad - secW / 2, cy = 40;
+    const section = material === 'concrete'
+      ? `<rect x="${cx - cw / 2}" y="${cy}" width="${cw}" height="${ch}" fill="${col}" stroke="${INK}"/>
+         ${[0.25, 0.75].map(k => `<circle cx="${cx - cw / 2 + cw * k}" cy="${cy + ch - 6}" r="3" fill="${INK}"/>`).join('')}`
+      : `<path d="M${cx - cw / 2} ${cy} h${cw} v4 h${-(cw / 2 - 2)} v${ch - 8} h${cw / 2 - 2} v4 h${-cw} v-4 h${cw / 2 - 2} v${-(ch - 8)} h${-(cw / 2 - 2)} z" fill="${col}" stroke="${INK}"/>`;
+    f.draw(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+      <rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${hd}" fill="${col}" stroke="${INK}"/>
+      <path d="M${x0} ${y0 + hd} l-10 18 h20 z M${x1} ${y0 + hd} l-10 18 h20 z" fill="none" stroke="${INK}"/>
+      <line x1="${x0}" y1="${y0 - 14}" x2="${x1}" y2="${y0 - 14}" stroke="${MUTED}"/>
+      ${svgText((x0 + x1) / 2, y0 - 20, `${fmt(L, 2)} ${t.m}`, 'text-anchor="middle"')}
+      ${svgText(x1 + 6, y0 + hd / 2 + 4, `${fmt(h, 0)} ${t.cm}`, `fill="${ORANGE}" font-weight="600"`)}
+      ${section}
+      ${svgText(cx, cy + ch + 18, label, 'text-anchor="middle"')}
+    </svg>`);
+  }
+  update();
 }
