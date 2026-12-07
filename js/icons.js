@@ -32,6 +32,7 @@ const PATHS = {
   landscape:  '<path d="M3 20h18M12 20v-6"/><circle cx="12" cy="9" r="5"/><path d="M5 20v-3h4v3"/>',
   zoomIn:     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/>',
   zoomOut:    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
+  calc:       '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h1M11.5 11h1M15 11h1M8 14.5h1M11.5 14.5h1M15 14.5h1M8 18h1M11.5 18h1M15 18h1"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 };
 

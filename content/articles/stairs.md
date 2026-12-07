@@ -27,6 +27,12 @@ A stair feels comfortable when its steps match the human stride. The classic rul
 
 For example, a riser of 17 cm with a going of 28 cm gives 2 × 17 + 28 = 62 cm, which is comfortable. Very steep stairs (high risers, short goings) are tiring and dangerous; very shallow stairs feel awkward.
 
+## Try it: stair calculator
+
+Enter the floor-to-floor height and the step sizes you want. The calculator finds the number of risers, the real riser height and the length of the flight, and checks the 2R + G comfort rule.
+
+<div data-calc="stair"></div>
+
 ## Regulations in Israel
 
 In Israel the main dimensional rules for stairs come from the **Planning and Building Regulations** (תקנות התכנון והבנייה — בקשה להיתר, תנאיו ואגרות). They set limits such as maximum riser height, minimum going, minimum stair width, handrail height and the number of steps allowed in one flight. *[Draft: exact values to be checked against the current regulations before publishing.]*

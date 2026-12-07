@@ -3,6 +3,7 @@
 // =============================================================
 import { marked } from 'marked';
 import { t, lang } from './i18n.js';
+import { mountCalculators } from './calculators.js';
 
 const panel = document.getElementById('panel');
 const box = document.getElementById('article');
@@ -67,6 +68,9 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
     const p = fig.parentElement;
     if (p.tagName === 'P' && p.childNodes.length === 1) p.replaceWith(fig);
   });
+
+  // Interactive tools written in the article as <div data-calc="ramp"></div>
+  mountCalculators(box);
 
   panel.scrollTop = 0;
   panel.setAttribute('aria-hidden', 'false');

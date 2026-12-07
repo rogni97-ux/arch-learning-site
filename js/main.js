@@ -13,6 +13,7 @@ import { initSearch } from './search.js';
 import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { createSection } from './section.js';
+import './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
@@ -461,6 +462,8 @@ function parseHash(hash) {
     modelId = Object.keys(MODELS).find(id => MODELS[id].layers[segs.join('/')]) ?? modelId;
   }
   const key = segs.join('/');
+  // #/article/<file>: a page not tied to a part (keeps the current model)
+  if (segs[0] === 'article' && segs[1]) return { modelId, key: '', g: null, article: segs[1] };
   const g = TAX[segs[0]] && segs[1] ? findTerm(segs[1], [segs[0]]) : segs.length === 1 ? findTerm(segs[0]) : null;
   return { modelId, key, g };
 }
@@ -468,11 +471,20 @@ function parseHash(hash) {
 let routeId = 0;
 async function route() {
   const me = ++routeId;
-  const { modelId, key, g } = parseHash(location.hash);
+  const { modelId, key, g, article } = parseHash(location.hash);
   await setModel(modelId);
   if (me !== routeId) return; // another click arrived while the model was loading
 
-  if (cur.parts[key]) {
+  if (article) {
+    // ----- a stand-alone article (calculators, topics with no part yet) -----
+    selected = group = focused = null;
+    document.body.classList.add('panel-open');
+    paint();
+    frame(cur.box);
+    const a = settings.articles?.[article];
+    await showArticle({ file: article, title: a ? L(a) : article, crumb: esc(tr('articleWhere')) });
+    decorateLinks();
+  } else if (cur.parts[key]) {
     // ----- one part -----
     selected = key;
     group = null;
@@ -734,6 +746,11 @@ toggleList.onclick = () => {
   const b = document.body.classList;
   if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
 };
+// Calculators page (ramp, stair, roof drainage), see js/calculators.js
+const calcBtn = document.getElementById('calc-btn');
+calcBtn.innerHTML = `${icon('calc')}<span class="lbl">${tr('calculators')}</span>`;
+calcBtn.title = tr('calculatorsTip');
+calcBtn.onclick = () => (location.hash = '#/article/calculators');
 const resetBtn = document.getElementById('reset');
 resetBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('reset')}</span>`;
 resetBtn.title = tr('reset');
@@ -991,6 +1008,9 @@ initSearch([
   ...TAX_IDS.flatMap(tax => Object.entries(TAX[tax].terms).filter(([, x]) => x.article).map(([term, x]) => ({
     hash: `${tax}/${term}`, file: x.article, title: L(x), where: L(TAX[tax]),
   }))),
+  ...Object.entries(settings.articles ?? {}).map(([file, a]) => ({
+    hash: `article/${file}`, file, title: L(a), where: tr('articleWhere'),
+  })),
 ], hash => {
   const key = hash?.startsWith(cur.id + '/') ? hash.slice(cur.id.length + 1) : null;
   hovered = cur.parts[key] ? key : null;

@@ -277,3 +277,66 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (max-width: 800px) {
   [dir=rtl] #sidebar { right: calc(var(--gap) * 1.6 + var(--rail-w)); left: var(--gap); }
 }
+
+/* ---------- Calculators inside articles (js/calculators.js) ---------- */
+.calc { margin: 12px 0 18px; padding: 12px; background: #fff; border: 1px solid #c8ccd1; border-radius: 8px; }
+.calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.calc-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #54595d; }
+.calc-input { display: flex; align-items: center; border: 1px solid #a2a9b1; border-radius: 6px; background: #fff; }
+.calc-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255, 122, 0, .2); }
+.calc-input input { flex: 1; min-width: 0; border: 0; padding: 8px; font: inherit; font-size: 16px; color: #202122;
+  background: none; outline: none; }
+.calc-input em { font-style: normal; padding: 0 8px; color: #54595d; font-size: 13px; }
+.calc-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 12px; margin: 12px 0 6px; }
+.calc-out div { padding: 6px 8px; background: #f8f9fa; border-radius: 6px; }
+.calc-out dt { font-size: 11.5px; color: #54595d; }
+.calc-out dd { margin: 0; font-size: 16px; font-weight: 600; color: #202122; white-space: nowrap; }
+.calc-note { margin: 6px 0; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.calc-note[data-level=ok] { background: #e8f5ec; color: #1d6b3a; }
+.calc-note[data-level=warn] { background: #fff3e6; color: #8a4a00; }
+.calc-note[data-level=bad] { background: #fdecea; color: #a12a1e; }
+.calc-fig svg { display: block; width: 100%; height: auto; font: 12px system-ui, sans-serif; fill: #202122; }
+[lang=he] .calc-fig svg { direction: ltr; }
+
+/* ---------- Phone layout (js/drawers.js) ----------
+   The menu (icon rail + parts list) is a drawer from the left; the article is
+   a drawer from the right. --menu-p / --art-p say how far each is open
+   (0 = closed, 1 = open). The classes below set them; while a finger drags a
+   drawer, drawers.js sets them directly on <body> instead. */
+.edge-handle { display: none; }
+@media (max-width: 800px) {
+  :root { --drawer-w: min(380px, calc(100vw - 44px)); --rail-w: 56px; --art-w: calc(100vw - 36px); }
+  body { --menu-p: 0; --art-p: 0; }
+  body.menu-open { --menu-p: 1; }
+  body.panel-open { --art-p: 1; }
+  body.panel-open.art-tucked { --art-p: 0; }
+
+  #rail, #sidebar, #panel { transition: transform .28s ease; }
+  #rail { top: 0; bottom: 0; left: 0; right: auto; width: var(--rail-w) !important; border-radius: 0; z-index: 7;
+    transform: translateX(calc((var(--menu-p) - 1) * (var(--drawer-w) + 12px))); touch-action: pan-y; }
+  #rail .lbl, #rail .more { display: none; }
+  #sidebar, .list-hidden #sidebar, .panel-open:not(.list-pinned) #sidebar {
+    display: block; top: 0; bottom: 0; left: var(--rail-w); right: auto;
+    width: calc(var(--drawer-w) - var(--rail-w)); max-height: none; border-radius: 0 12px 12px 0; z-index: 7;
+    background: rgba(30, 33, 37, .97); transform: translateX(calc((var(--menu-p) - 1) * (var(--drawer-w) + 12px)));
+    touch-action: pan-y; box-shadow: 8px 0 30px rgba(0, 0, 0, .45); }
+  .cat-items { max-height: none; }
+  #model-menu { z-index: 8; }
+
+  /* Article drawer: almost full width, slides from the right */
+  #panel, .panel-open #panel { width: var(--art-w); padding: 22px 18px 60px; z-index: 6; touch-action: pan-y;
+    transform: translateX(calc((1 - var(--art-p)) * (100% + 40px))); }
+  .dragging #rail, .dragging #sidebar, .dragging #panel, .dragging .edge-handle { transition: none; }
+
+  /* The two handles on the screen edges */
+  .edge-handle { display: grid; place-items: center; position: fixed; z-index: 9; width: 30px; height: 64px;
+    margin-top: -32px; padding: 0; border: 0; background: var(--accent); color: #111; cursor: grab;
+    touch-action: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); transition: left .28s ease, right .28s ease; }
+  .edge-handle .icon { width: 18px; height: 18px; }
+  .edge-handle.left { border-radius: 0 12px 12px 0; left: calc(var(--menu-p) * var(--drawer-w)); }
+  .edge-handle.right { border-radius: 12px 0 0 12px; display: none; right: calc(var(--art-p) * var(--art-w)); }
+  .panel-open .edge-handle.right { display: grid; }
+  .art-tucked .edge-handle.right .icon { transform: scaleX(-1); }
+
+  #toolbar { bottom: 10px; }
+}
