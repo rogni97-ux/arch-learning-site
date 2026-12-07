@@ -9,3 +9,10 @@ status: draft
 - [מדרגות](#/Circulation/Stairs)
 - [תקרות](#/Circulation/Floors)
 - [מרפסות](#/Circulation/Balcony)
+- [מעליות](#/article/lifts)
+- [רמפות](#/article/ramps)
+
+## מילוט ובטיחות חיים
+
+- [בטיחות אש והגרעין](#/article/fire-safety-core)
+- [דרכי מילוט ופרוזדורים](#/article/escape-routes)

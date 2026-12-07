@@ -189,7 +189,8 @@
           "label_he": "מדרגות",
           "article": "stairs",
           "systems": [
-            "Circulation"
+            "Circulation",
+            "Life-safety"
           ],
           "disciplines": [
             "Architecture",
@@ -427,7 +428,8 @@
           ],
           "disciplines": [
             "Architecture",
-            "Fire-safety"
+            "Fire-safety",
+            "Accessibility"
           ]
         },
         "Site/Plaza": {
@@ -494,10 +496,11 @@
         "Circulation/Core": {
           "label": "Stair and lift core",
           "label_he": "גרעין מדרגות ומעלית",
-          "article": "core",
+          "article": "fire-safety-core",
           "systems": [
             "Circulation",
-            "Structure"
+            "Structure",
+            "Life-safety"
           ],
           "disciplines": [
             "Architecture",
@@ -634,7 +637,8 @@
           "article": "stairs",
           "systems": [
             "Circulation",
-            "Structure"
+            "Structure",
+            "Life-safety"
           ],
           "disciplines": [
             "Architecture",
@@ -882,6 +886,18 @@
     "beams": {
       "label": "Beams",
       "label_he": "קורות"
+    },
+    "fire-safety-core": {
+      "label": "Fire safety and the core",
+      "label_he": "בטיחות אש והגרעין"
+    },
+    "escape-routes": {
+      "label": "Escape routes and corridors",
+      "label_he": "דרכי מילוט ופרוזדורים"
+    },
+    "lifts": {
+      "label": "Lifts",
+      "label_he": "מעליות"
     }
   }
 }
