@@ -798,10 +798,15 @@ const sectionBar = document.getElementById('section-bar');
 sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
 sectionBtn.onclick = () => { section.setOn(!section.on); updateToolbar(); paint(); scheduleLabels(); };
 const cutAxis = document.getElementById('cut-axis');
-for (const [axis, key] of [['y', 'cutPlan'], ['z', 'cutFront'], ['x', 'cutSide']]) {
+// Three compact buttons named the way architects name axes (Z is up),
+// each with an arrow showing which way the cut moves. The full name is the tooltip.
+for (const [axis, name, arrow, key] of [['x', 'X', '↔', 'cutSide'], ['z', 'Y', '⤢', 'cutFront'], ['y', 'Z', '↕', 'cutPlan']]) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = tr(key);
+  b.className = 'axis-btn';
+  b.innerHTML = `<b>${name}</b><span aria-hidden="true">${arrow}</span>`;
+  b.title = tr(key);
+  b.setAttribute('aria-label', `${name}: ${tr(key)}`);
   b.dataset.axis = axis;
   b.onclick = () => { section.setAxis(axis, camera.position); updateToolbar(); scheduleLabels(); };
   cutAxis.appendChild(b);

@@ -246,6 +246,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 #section-bar button.on { background: rgba(255, 122, 0, .18); color: var(--accent); }
 #section-bar .icon { width: 16px; height: 16px; }
 #cut-pos { width: 160px; accent-color: var(--accent); }
+#section-bar .axis-btn { gap: 3px; padding: 0 9px; }
+#section-bar .axis-btn b { font-size: 13px; }
+#section-bar .axis-btn span { font-size: 15px; line-height: 1; }
+@media (max-width: 800px) {
+  #section-bar { max-width: calc(100vw - 20px); gap: 4px; }
+  #cut-pos { width: auto; flex: 1 1 60px; min-width: 60px; }
+  #cut-flip span { display: none; }
+}
 .section-on #legend { bottom: calc(var(--gap) + 100px); }
 
 /* ---------- Hebrew ----------
