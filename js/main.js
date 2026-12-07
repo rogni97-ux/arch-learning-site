@@ -617,7 +617,9 @@ function openModelMenu(lv, btn) {
   }
   // Beside the rail at its opened width (it may still be sliding open).
   const r = btn.getBoundingClientRect(), rail = document.getElementById('rail').getBoundingClientRect();
-  const railOpen = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-open')) || 220;
+  // On a phone the rail never widens, so the menu sits right beside the button.
+  const railOpen = isPhone() ? rail.width
+    : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-open')) || 220;
   modelMenu.hidden = false;
   modelMenu.style.top = `${Math.min(r.top, innerHeight - modelMenu.offsetHeight - 12)}px`;
   if (rtl) { modelMenu.style.left = 'auto'; modelMenu.style.right = `${innerWidth - rail.right + railOpen + 8}px`; }
