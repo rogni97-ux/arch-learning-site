@@ -130,12 +130,24 @@ dragGesture(panel, { drawer: 'article' });
 // ---------- keep things tidy ----------
 // Choosing something in the menu shows its article, so the menu closes.
 // A new article always opens fully, even if the last one was tucked away.
+// Exception: a part picked by tapping the model (or its name tag) keeps the
+// article tucked at the side, so the model stays in view; the handle pulses
+// once to show the article is there to pull open.
 let lastHash = location.hash;
+let peek = false;
+export const peekArticle = () => { peek = true; };
 addEventListener('hashchange', () => {
+  const wasPeek = peek;
+  peek = false;
   if (!phone.matches || location.hash === lastHash) return;
   lastHash = location.hash;
   setMenu(false);
-  setArticle(true);
+  setArticle(!wasPeek);
+  if (wasPeek) {
+    articleHandle.classList.remove('pulse');
+    void articleHandle.offsetWidth; // restart the animation
+    articleHandle.classList.add('pulse');
+  }
 });
 // Leaving phone size: back to the normal desktop layout.
 phone.addEventListener('change', () => { setMenu(false); setArticle(true); });

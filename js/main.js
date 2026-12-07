@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
-import './drawers.js'; // phone layout: menu and article as swipe-in drawers
+import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
@@ -376,7 +376,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   focused = new Set();
   el.traverse(o => focused.add(o));
   if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; paint(); } // same layer
-  else location.hash = partHash(key);  // the URL drives selection (see route())
+  else { peekArticle(); location.hash = partHash(key); } // the URL drives selection (see route())
 });
 
 // The clicked surface is often one face of a bigger element (a window is
@@ -910,7 +910,7 @@ function placeLabels() {
     el.className = 'label';
     const c = colourMode && partColor(key);
     el.innerHTML = `<i${c ? ` style="background:${hex(c)}"` : ''}></i>${esc(labelOf(key))}`;
-    el.onclick = () => (location.hash = partHash(key));
+    el.onclick = () => { peekArticle(); location.hash = partHash(key); };
     el.onmouseenter = () => { hovered = key; paint(); };
     el.onmouseleave = () => { hovered = null; paint(); };
     labelsEl.appendChild(el);

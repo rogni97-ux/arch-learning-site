@@ -356,6 +356,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .edge-handle.right { border-radius: 12px 0 0 12px; display: none; right: calc(var(--art-p) * var(--art-w)); }
   .panel-open .edge-handle.right { display: grid; }
   .art-tucked .edge-handle.right .icon { transform: scaleX(-1); }
+  .edge-handle.pulse { animation: handle-pulse .9s ease 2; }
+  @keyframes handle-pulse { 50% { transform: translateX(-8px); box-shadow: 0 0 0 6px rgba(255, 122, 0, .35); } }
   /* Only one drawer at a time, so only one handle shows while a drawer is open:
      the two handles never sit on top of each other. */
   .menu-open .edge-handle.right,
