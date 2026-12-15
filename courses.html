@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Courses · Building Anatomy</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/courses.css">
+  <script type="importmap">
+  { "imports": { "marked": "./js/vendor/marked.esm.js" } }
+  </script>
+</head>
+<!-- The course list, a course overview and its units. Which one is shown
+     depends on the address:
+       courses.html                       all courses
+       courses.html#/<course>             one course
+       courses.html#/<course>/<unit>      one unit (article + questions)
+     Everything is drawn by js/courses.js from content/courses.json. -->
+<body class="page courses">
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark">BA</span><span data-i18n="brand">Building Anatomy</span></a>
+    <nav class="topnav">
+      <a href="courses.html" class="on" data-i18n="goCourses">Courses</a>
+      <a href="explore.html" data-i18n="goExplore">Explore</a>
+    </nav>
+    <button id="lang" class="topbar-btn" type="button"></button>
+  </header>
+  <main id="app"><p class="loading-line">Loading…</p></main>
+  <script type="module" src="js/courses.js"></script>
+</body>
+</html>

@@ -827,6 +827,11 @@ toggleList.onclick = () => {
   if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
 };
 // Calculators page (ramp, stair, roof drainage), see js/calculators.js
+// Back to the landing page (Courses / Explore).
+const homeBtn = document.getElementById('home-btn');
+homeBtn.innerHTML = `${icon('back')}<span class="lbl">${tr('homePage')}</span>`;
+homeBtn.title = tr('homePageTip');
+homeBtn.onclick = () => (location.href = './');
 const calcBtn = document.getElementById('calc-btn');
 calcBtn.innerHTML = `${icon('calc')}<span class="lbl">${tr('calculators')}</span>`;
 calcBtn.title = tr('calculatorsTip');

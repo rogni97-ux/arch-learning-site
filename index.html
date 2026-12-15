@@ -4,106 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Building Anatomy · Interactive learning</title>
+  <!-- Old links to a part of the model (index.html#/building/...) now live in
+       explore.html: send them there before anything else loads. -->
+  <script>if (location.hash.startsWith('#/')) location.replace('explore.html' + location.hash);</script>
   <link rel="stylesheet" href="css/style.css">
-
-  <!--
-    The "import map" tells the browser where to download the libraries from.
-    - three  : the 3D engine (draws the building)
-    - marked : turns Markdown text files into HTML for the articles
-    They are saved in js/vendor so the site works without any install step.
-  -->
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "./js/vendor/three.module.min.js",
-      "three/addons/": "./js/vendor/addons/",
-      "marked": "./js/vendor/marked.esm.js"
-    }
-  }
-  </script>
+  <link rel="stylesheet" href="css/courses.css">
 </head>
-<body>
-  <!-- The 3D view fills the whole window -->
-  <div id="viewer"></div>
+<!-- The start page: two doors into the site, Courses and Explore.
+     Texts come from js/i18n.js (data-i18n="key"). -->
+<body class="page landing">
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark">BA</span><span data-i18n="brand">Building Anatomy</span></a>
+    <button id="lang" class="topbar-btn" type="button"></button>
+  </header>
 
-  <!-- Interface text is filled in by js/i18n.js in the chosen language
-       (data-i18n="key"); the English below is only a fallback. -->
+  <main class="hero">
+    <p class="eyebrow" data-i18n="landingEyebrow"></p>
+    <h1 data-i18n="landingTitle">Learn how buildings are put together</h1>
+    <p class="lead" data-i18n="landingText"></p>
 
-  <!-- A narrow column of icons on the left (on the right in Hebrew). Hovering
-       it widens it to show the titles. Top: the models; middle: the "Browse by"
-       lists; bottom: tools. Filled in by js/main.js from content/models.json
-       and taxonomies.json. -->
-  <nav id="rail" aria-label="Models and views">
-    <button class="rail-brand" type="button" data-i18n-title="about"><span class="mark">BA</span><span class="lbl" data-i18n="brand">Building Anatomy</span></button>
-    <div class="rail-title lbl" data-i18n="model">Model</div>
-    <div id="model-switch" class="rail-group"></div>
-    <div class="rail-title lbl" data-i18n="browseBy">Browse by</div>
-    <div id="browse-by" class="rail-group"></div>
-    <div class="rail-group rail-bottom">
-      <button id="calc-btn" type="button"></button>
-      <button id="toggle-list" type="button"></button>
-      <button id="reset" type="button"></button>
-      <button id="lang" type="button"></button>
-    </div>
-  </nav>
+    <nav class="doors">
+      <a class="door door-primary" href="courses.html">
+        <span class="door-icon" data-icon="cap"></span>
+        <span class="door-body">
+          <span class="door-title" data-i18n="goCourses">Courses</span>
+          <span class="door-text" data-i18n="goCoursesText"></span>
+          <span class="door-meta" id="courses-meta"></span>
+        </span>
+        <span class="door-arrow" data-icon="arrow"></span>
+      </a>
+      <a class="door" href="explore.html">
+        <span class="door-icon" data-icon="orbit"></span>
+        <span class="door-body">
+          <span class="door-title" data-i18n="goExplore">Explore</span>
+          <span class="door-text" data-i18n="goExploreText"></span>
+          <span class="door-meta" id="explore-meta"></span>
+        </span>
+        <span class="door-arrow" data-icon="arrow"></span>
+      </a>
+    </nav>
+  </main>
 
-  <!-- Next to it: search and the grouped list of parts (each group folds open) -->
-  <aside id="sidebar">
-    <div class="side-head">
-      <h1 id="side-title" data-i18n="brand">Building Anatomy</h1>
-      <p class="hint" id="side-sub" data-i18n="hint">Drag to orbit · scroll to zoom · click a part</p>
-    </div>
-    <!-- Search: type a part name, a standard (SI 2378) or any word -->
-    <input id="search" type="search" data-i18n-placeholder="search" data-i18n-aria="search" autocomplete="off">
-    <ul id="search-results"></ul>
-    <nav id="layer-list"><!-- filled in by js/main.js --></nav>
-  </aside>
+  <!-- A line drawing of a building, for atmosphere only -->
+  <svg class="hero-drawing" viewBox="0 0 400 400" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M200 40 L330 115 L330 315 L200 390 L70 315 L70 115 Z"/>
+      <path d="M70 115 L200 190 L330 115 M200 190 V390"/>
+      <path d="M70 165 L200 240 L330 165 M70 215 L200 290 L330 215 M70 265 L200 340 L330 265" stroke-dasharray="3 4"/>
+      <path d="M95 150 v28 l20 11.5 v-28 Z M135 173 v28 l20 11.5 v-28 Z M95 200 v28 l20 11.5 v-28 Z M135 223 v28 l20 11.5 v-28 Z M95 250 v28 l20 11.5 v-28 Z M135 273 v28 l20 11.5 v-28 Z"/>
+      <path d="M305 150 v28 l-20 11.5 v-28 Z M265 173 v28 l-20 11.5 v-28 Z M305 200 v28 l-20 11.5 v-28 Z M265 223 v28 l-20 11.5 v-28 Z M305 250 v28 l-20 11.5 v-28 Z M265 273 v28 l-20 11.5 v-28 Z"/>
+    </g>
+    <path class="accent" d="M200 190 L330 115 L330 165 L200 240 Z" />
+  </svg>
 
-  <!-- Name tags pinned to parts of the model (filled in by js/main.js) -->
-  <div id="labels" aria-hidden="true"></div>
-
-  <!-- Bottom: X-ray slider, colour / label switches and the section cut tool.
-       (The view cube in the top corner is drawn by js/viewcube.js.) -->
-  <div id="legend" hidden></div>
-  <div id="model-menu" role="menu" hidden></div>
-  <nav id="lod" data-i18n-aria="scaleLadder"></nav>
-  <div id="section-bar" hidden>
-    <div class="tb-group" id="cut-axis"></div>
-    <input id="cut-pos" type="range" min="0" max="1000" value="500" data-i18n-aria="cutPosition">
-    <button id="cut-flip" type="button" data-i18n-title="cutFlipTip"></button>
-  </div>
-  <div id="toolbar" role="toolbar" aria-label="View">
-    <label class="tb-slider" data-i18n-title="xrayTip">
-      <span data-i18n="xray">X-ray</span><input id="xray" type="range" min="1" max="60" data-i18n-aria="xrayTip">
-    </label>
-    <button id="colour-mode" type="button" data-i18n-title="colourTip"></button>
-    <button id="labels-toggle" type="button" data-i18n-title="labelsTip"></button>
-    <button id="section-toggle" type="button" data-i18n-title="sectionTip"></button>
-    <button id="doodle-toggle" type="button" data-i18n-title="doodleTip"></button>
-  </div>
-
-  <!-- First visit: how to use the site. Reopened by the BA logo. -->
-  <div id="welcome" hidden role="dialog" aria-labelledby="welcome-title">
-    <h2 id="welcome-title" data-i18n="welcomeTitle">Explore the building</h2>
-    <p data-i18n="welcomeText"></p>
-    <ul class="tips"></ul>
-    <button id="welcome-ok" type="button" data-i18n="welcomeOk">Start exploring</button>
-  </div>
-
-  <!-- Small label that follows the mouse when hovering a part -->
-  <div id="tooltip" hidden></div>
-
-  <!-- Loading message, removed once the model is ready -->
-  <div id="loading">Loading…</div>
-  <!-- Shown only if the browser blocks JavaScript modules or 3D graphics -->
-  <noscript><div id="loading">This site needs JavaScript.</div></noscript>
-
-  <!-- Right: the article panel slides in when something is selected -->
-  <article id="panel" aria-hidden="true">
-    <button id="close" type="button" data-i18n-aria="close" aria-label="Close article">×</button>
-    <div id="article"><!-- article HTML goes here --></div>
-  </article>
-
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>

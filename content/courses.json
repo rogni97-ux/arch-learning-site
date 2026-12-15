@@ -1,0 +1,230 @@
+{
+  "_help": "The courses shown on courses.html. Each course has an ID (used in links, never rename it), a title and description in English and Hebrew (_he), the number of hours, a level, and a list of units. A unit reads an article from content/articles (file name without .md), can link to a part of the 3D model ('model': the address after # in explore.html), and has check questions. A question has the text ('q'), answer options ('options'), the number of the right option counting from 0 ('answer') and a short explanation ('explain'). For a number answer, leave out 'options' and give 'answer' as a number, with 'tolerance' and 'unit'. A course with \"status\": \"coming-soon\" is shown faded and locked; give it 'units_planned' instead of 'units'. Order here = order on the page.",
+
+  "courses": {
+
+    "building-anatomy-101": {
+      "title": "How a building stands and closes",
+      "title_he": "איך בניין עומד ונסגר",
+      "description": "A first tour of the main parts of a residential building: how the structure carries loads to the ground, and how the envelope keeps weather out.",
+      "description_he": "סיור ראשון בחלקים העיקריים של בניין מגורים: איך השלד מעביר עומסים לקרקע, ואיך המעטפת מגינה מפני מזג האוויר.",
+      "hours": 6,
+      "level": "First year", "level_he": "שנה א׳",
+      "icon": "building",
+      "units": [
+        {
+          "id": "load-bearing-walls",
+          "title": "Load-bearing walls and the load path", "title_he": "קירות נושאים ומסלול העומס",
+          "summary": "Follow a load from the floor down to the soil.", "summary_he": "עוקבים אחרי עומס מהרצפה ועד הקרקע.",
+          "article": "load-bearing-walls", "model": "/building/Construction/Walls", "minutes": 60,
+          "questions": [
+            { "q": "In what order does a load travel to the ground?", "q_he": "באיזה סדר עובר עומס אל הקרקע?",
+              "options": ["Slab → walls → foundations → soil", "Walls → slab → soil → foundations", "Foundations → walls → slab → soil"],
+              "options_he": ["תקרה ← קירות ← יסודות ← קרקע", "קירות ← תקרה ← קרקע ← יסודות", "יסודות ← קירות ← תקרה ← קרקע"],
+              "answer": 0,
+              "explain": "The slab passes its load to the walls, which carry it down floor by floor to the foundations, which spread it into the soil.",
+              "explain_he": "התקרה מעבירה את העומס לקירות, הקירות מורידים אותו קומה אחר קומה ליסודות, והיסודות מפזרים אותו בקרקע." },
+            { "q": "Why are reinforced concrete walls good shear walls against earthquakes?", "q_he": "למה קירות בטון מזוין הם קירות גזירה טובים נגד רעידות אדמה?",
+              "options": ["They are very stiff in their own plane", "They are lighter than masonry", "They insulate the building well"],
+              "options_he": ["הם קשיחים מאוד במישור שלהם", "הם קלים יותר מבנייה בבלוקים", "הם מבודדים את הבניין היטב"],
+              "answer": 0,
+              "explain": "A concrete wall resists sideways (lateral) forces along its length very well, so it keeps the building from swaying.",
+              "explain_he": "קיר בטון מתנגד היטב לכוחות אופקיים לאורכו, ולכן הוא מונע מהבניין להתנדנד." },
+            { "q": "A renovation cuts a large opening in a bearing wall. What is needed?", "q_he": "בשיפוץ פותחים פתח גדול בקיר נושא. מה נדרש?",
+              "options": ["Nothing, if the wall is thick enough", "A beam or a new support to re-route the load", "Stone cladding around the opening"],
+              "options_he": ["כלום, אם הקיר עבה מספיק", "קורה או תמיכה חדשה שתעביר את העומס בדרך אחרת", "חיפוי אבן סביב הפתח"],
+              "answer": 1,
+              "explain": "Removing part of the wall breaks the load path, so the load must be carried around the opening.",
+              "explain_he": "הסרת חלק מהקיר קוטעת את מסלול העומס, ולכן צריך להעביר את העומס מסביב לפתח." }
+          ]
+        },
+        {
+          "id": "floor-slabs",
+          "title": "Floor slabs", "title_he": "תקרות",
+          "summary": "The horizontal plates that carry people and tie the walls together.", "summary_he": "הלוחות האופקיים שנושאים אנשים ומחברים את הקירות.",
+          "article": "floor-slabs", "model": "/building/Circulation/Floors", "minutes": 40,
+          "questions": [
+            { "q": "How thick is a typical cast-in-place slab in an Israeli residential building?", "q_he": "מה העובי הטיפוסי של תקרה יצוקה באתר בבניין מגורים בישראל?",
+              "options": ["5–8 cm", "20–25 cm", "60–80 cm"], "options_he": ["5–8 ס״מ", "20–25 ס״מ", "60–80 ס״מ"],
+              "answer": 1,
+              "explain": "Around 20–25 cm is typical for spans in apartment buildings.", "explain_he": "עובי של כ־20–25 ס״מ אופייני למפתחים בבנייני מגורים." },
+            { "q": "Besides carrying floor loads, what does a slab do in an earthquake?", "q_he": "מלבד נשיאת העומסים, מה התקרה עושה ברעידת אדמה?",
+              "options": ["It acts as a stiff diaphragm that ties the walls together", "It absorbs the shaking like a spring", "Nothing: only walls resist earthquakes"],
+              "options_he": ["היא פועלת כדיאפרגמה קשיחה שקושרת את הקירות יחד", "היא בולעת את הרעידות כמו קפיץ", "כלום: רק קירות מתנגדים לרעידות"],
+              "answer": 0,
+              "explain": "The slab spreads sideways forces between the walls so they work as one structure.", "explain_he": "התקרה מחלקת את הכוחות האופקיים בין הקירות כך שהם פועלים כמבנה אחד." }
+          ]
+        },
+        {
+          "id": "beams",
+          "title": "Beams and first-sketch sizes", "title_he": "קורות ומידות ראשוניות",
+          "summary": "Size a beam from its span with a rule of thumb.", "summary_he": "קובעים גובה קורה לפי המפתח בכלל אצבע.",
+          "article": "beams", "minutes": 45,
+          "questions": [
+            { "q": "Using span ÷ 10, how deep is a reinforced concrete beam spanning 7.2 m?", "q_he": "לפי מפתח ÷ 10, מה גובה קורת בטון מזוין במפתח של 7.2 מ׳?",
+              "answer": 72, "tolerance": 1, "unit": "cm",
+              "explain": "7.2 m = 720 cm, and 720 ÷ 10 = 72 cm. Try it in the beam calculator above.", "explain_he": "7.2 מ׳ = 720 ס״מ, ו־720 ÷ 10 = 72 ס״מ. אפשר לבדוק במחשבון הקורה למעלה." },
+            { "q": "Why can a steel beam be about half as deep as a concrete one?", "q_he": "למה קורת פלדה יכולה להיות בערך בחצי הגובה של קורת בטון?",
+              "options": ["Steel is much stronger for its size", "Steel beams carry less load", "Steel beams are always shorter"],
+              "options_he": ["פלדה חזקה בהרבה ביחס לגודלה", "קורות פלדה נושאות פחות עומס", "קורות פלדה תמיד קצרות יותר"],
+              "answer": 0,
+              "explain": "That is why the rule of thumb for steel is span ÷ 20 instead of span ÷ 10.", "explain_he": "לכן כלל האצבע לפלדה הוא מפתח ÷ 20 במקום מפתח ÷ 10." }
+          ]
+        },
+        {
+          "id": "stairs",
+          "title": "Stairs", "title_he": "מדרגות",
+          "summary": "Risers, goings and the comfort rule; the stair as an escape route.", "summary_he": "רום, שלח וכלל הנוחות; חדר המדרגות כדרך מילוט.",
+          "article": "stairs", "model": "/building/Circulation/Stairs", "minutes": 60,
+          "questions": [
+            { "q": "Which rule checks that a stair is comfortable to walk?", "q_he": "איזה כלל בודק שמדרגות נוחות להליכה?",
+              "options": ["R + G ≈ 45 cm", "2R + G ≈ 60–65 cm", "2G + R ≈ 60 cm"], "options_he": ["R + G ≈ 45 ס״מ", "2R + G ≈ 60–65 ס״מ", "2G + R ≈ 60 ס״מ"],
+              "answer": 1,
+              "explain": "Blondel's rule matches the step to the length of a human stride.", "explain_he": "כלל בלונדל מתאים את המדרגה לאורך הצעד של האדם." },
+            { "q": "A stair has 17 cm risers and 28 cm goings. What is 2R + G?", "q_he": "למדרגות רום של 17 ס״מ ושלח של 28 ס״מ. כמה זה 2R + G?",
+              "answer": 62, "tolerance": 0, "unit": "cm",
+              "explain": "2 × 17 + 28 = 62 cm, inside the comfortable range.", "explain_he": "2 × 17 + 28 = 62 ס״מ, בתוך הטווח הנוח." },
+            { "q": "Why is the stairwell of a tall residential building enclosed with fire-rated walls and doors?", "q_he": "למה חדר המדרגות בבניין מגורים גבוה סגור בקירות ודלתות עמידי אש?",
+              "options": ["To keep smoke out of the escape route", "To make the stair quieter", "To support the roof"],
+              "options_he": ["כדי שעשן לא ייכנס לדרך המילוט", "כדי שהמדרגות יהיו שקטות יותר", "כדי לתמוך בגג"],
+              "answer": 0,
+              "explain": "In a fire the stair is the way out, so it must stay free of smoke.", "explain_he": "בשריפה המדרגות הן הדרך החוצה, ולכן הן חייבות להישאר נקיות מעשן." }
+          ]
+        },
+        {
+          "id": "windows",
+          "title": "Windows", "title_he": "חלונות",
+          "summary": "Parts of a window, and balancing daylight against heat.", "summary_he": "חלקי החלון, והאיזון בין אור יום לחום.",
+          "article": "windows", "model": "/building/Envelope/Windows", "minutes": 50,
+          "questions": [
+            { "q": "In Israel's climate, what is usually the biggest energy problem of windows?", "q_he": "באקלים של ישראל, מה בדרך כלל בעיית האנרגיה הגדולה של חלונות?",
+              "options": ["Winter heat loss", "Summer heat gain", "Condensation on the frame"], "options_he": ["איבוד חום בחורף", "חדירת חום בקיץ", "עיבוי על המסגרת"],
+              "answer": 1,
+              "explain": "Shading south and west windows matters more than extra insulation in most of Israel.", "explain_he": "הצללה של חלונות דרומיים ומערביים חשובה יותר מבידוד נוסף ברוב הארץ." },
+            { "q": "What is the lintel?", "q_he": "מהו המשקוף?",
+              "options": ["The sloped ledge under the window", "The beam above the opening that carries the wall", "The moving part that holds the glass"],
+              "options_he": ["האדן המשופע מתחת לחלון", "הקורה מעל הפתח שנושאת את הקיר", "החלק הנע שמחזיק את הזכוכית"],
+              "answer": 1,
+              "explain": "The sill is the ledge below, and the sash is the moving part.", "explain_he": "האדן הוא המדף שמתחת, והכנף היא החלק הנע." },
+            { "q": "Which Israeli standard covers the thermal insulation of the envelope?", "q_he": "איזה תקן ישראלי עוסק בבידוד התרמי של המעטפת?",
+              "options": ["SI 413", "SI 1045", "SI 2378"], "options_he": ["ת״י 413", "ת״י 1045", "ת״י 2378"],
+              "answer": 1,
+              "explain": "SI 413 is earthquakes, SI 2378 is stone cladding.", "explain_he": "ת״י 413 עוסק ברעידות אדמה, ות״י 2378 בחיפוי אבן." }
+          ]
+        },
+        {
+          "id": "stone-cladding",
+          "title": "Stone cladding", "title_he": "חיפוי אבן",
+          "summary": "The stone skin of Israeli facades and how it is fixed.", "summary_he": "עור האבן של החזיתות בישראל ואיך מקבעים אותו.",
+          "article": "stone-cladding", "model": "/building/Envelope/Walls", "minutes": 45,
+          "questions": [
+            { "q": "Does stone cladding carry the loads of the building?", "q_he": "האם חיפוי האבן נושא את עומסי הבניין?",
+              "options": ["Yes, it is part of the structure", "No, it is a skin fixed to the structural walls", "Only on the ground floor"],
+              "options_he": ["כן, הוא חלק מהשלד", "לא, הוא עור שמקובע לקירות הנושאים", "רק בקומת הקרקע"],
+              "answer": 1,
+              "explain": "The stone protects and finishes the wall; the concrete behind it carries the load.", "explain_he": "האבן מגינה ומעטרת את הקיר; הבטון שמאחוריה נושא את העומס." },
+            { "q": "In dry (mechanical) fixing, what holds each stone?", "q_he": "בקיבוע יבש (מכני), מה מחזיק כל אבן?",
+              "options": ["Mortar behind the stone", "Stainless steel anchors in the wall", "Glue"], "options_he": ["טיט מאחורי האבן", "עוגנים מנירוסטה בקיר", "דבק"],
+              "answer": 1,
+              "explain": "Anchors let an insulation layer and air gap sit behind the stone, and are safer on high walls.", "explain_he": "העוגנים מאפשרים שכבת בידוד ומרווח אוויר מאחורי האבן, והם בטוחים יותר בקירות גבוהים." }
+          ]
+        }
+      ]
+    },
+
+    "circulation-accessibility": {
+      "title": "Moving through a building",
+      "title_he": "תנועה בבניין",
+      "description": "Stairs, ramps and the routes that connect them: comfort, accessibility and escape. Uses the stair and ramp calculators.",
+      "description_he": "מדרגות, רמפות והדרכים שמחברות ביניהן: נוחות, נגישות ומילוט. כולל את מחשבוני המדרגות והרמפה.",
+      "hours": 3,
+      "level": "First year", "level_he": "שנה א׳",
+      "icon": "stairs",
+      "units": [
+        {
+          "id": "circulation",
+          "title": "What is circulation?", "title_he": "מהי תנועה?",
+          "summary": "Everything that lets people move through a building.", "summary_he": "כל מה שמאפשר לאנשים לנוע בבניין.",
+          "article": "circulation", "model": "/building/systems/Circulation", "minutes": 30,
+          "questions": [
+            { "q": "In an emergency, circulation becomes…", "q_he": "בשעת חירום, התנועה בבניין הופכת ל…",
+              "options": ["the escape route", "the structure", "the water drainage"], "options_he": ["דרך המילוט", "השלד", "ניקוז המים"],
+              "answer": 0,
+              "explain": "That is why stairs and corridors are controlled by fire regulations.", "explain_he": "לכן מדרגות ומסדרונות כפופים לתקנות בטיחות אש." }
+          ]
+        },
+        {
+          "id": "stairs",
+          "title": "Designing a stair", "title_he": "תכנון מדרגות",
+          "summary": "Use the stair calculator to size a flight.", "summary_he": "משתמשים במחשבון המדרגות כדי לתכנן מהלך.",
+          "article": "stairs", "model": "/building/Circulation/Stairs", "minutes": 75,
+          "questions": [
+            { "q": "A floor-to-floor height of 306 cm is split into 18 equal risers. How high is each riser?", "q_he": "גובה קומה של 306 ס״מ מחולק ל־18 רומים שווים. מה גובה כל רום?",
+              "answer": 17, "tolerance": 0.1, "unit": "cm",
+              "explain": "306 ÷ 18 = 17 cm. The stair calculator does this for you.", "explain_he": "306 ÷ 18 = 17 ס״מ. מחשבון המדרגות עושה את זה בשבילכם." },
+            { "q": "What is a landing?", "q_he": "מהו פודסט (משטח ביניים)?",
+              "options": ["The horizontal depth of one step", "A flat platform between flights or at a floor", "The rail you hold"],
+              "options_he": ["העומק האופקי של מדרגה אחת", "משטח שטוח בין מהלכים או בגובה הקומה", "המעקה שאוחזים בו"],
+              "answer": 1,
+              "explain": "Landings give a place to rest and turn.", "explain_he": "הפודסט נותן מקום לנוח ולהסתובב." }
+          ]
+        },
+        {
+          "id": "ramps",
+          "title": "Ramps and accessibility", "title_he": "רמפות ונגישות",
+          "summary": "Slopes, ratios and why gentle ramps get long.", "summary_he": "שיפועים, יחסים ולמה רמפה מתונה מתארכת.",
+          "article": "ramps", "minutes": 60,
+          "questions": [
+            { "q": "A slope of 1:12 is about what percentage?", "q_he": "שיפוע של 1:12 הוא בערך כמה אחוזים?",
+              "options": ["5%", "8.3%", "12%"], "options_he": ["5%", "8.3%", "12%"],
+              "answer": 1,
+              "explain": "1 ÷ 12 × 100 ≈ 8.3%.", "explain_he": "1 ÷ 12 × 100 ≈ 8.3%." },
+            { "q": "How long (in metres) must a 5% ramp be to climb 60 cm?", "q_he": "כמה מטרים צריכה להיות רמפה של 5% כדי לעלות 60 ס״מ?",
+              "answer": 12, "tolerance": 0.1, "unit": "m",
+              "explain": "0.6 m ÷ 0.05 = 12 m. Try it in the ramp calculator.", "explain_he": "0.6 מ׳ ÷ 0.05 = 12 מ׳. נסו במחשבון הרמפה." },
+            { "q": "Which Israeli standard covers accessibility of the built environment?", "q_he": "איזה תקן ישראלי עוסק בנגישות הסביבה הבנויה?",
+              "options": ["SI 1918", "SI 466", "SI 5281"], "options_he": ["ת״י 1918", "ת״י 466", "ת״י 5281"],
+              "answer": 0,
+              "explain": "SI 466 is the concrete code, SI 5281 is green building.", "explain_he": "ת״י 466 הוא תקן הבטון, ות״י 5281 הוא בנייה ירוקה." }
+          ]
+        }
+      ]
+    },
+
+    "envelope-climate": {
+      "status": "coming-soon",
+      "title": "Building envelope and climate", "title_he": "מעטפת הבניין ואקלים",
+      "description": "Walls, windows and roofs as a climate filter: insulation, shading, ventilation and the green building standard.",
+      "description_he": "קירות, חלונות וגגות כמסנן אקלימי: בידוד, הצללה, אוורור ותקן הבנייה הירוקה.",
+      "hours": 8, "units_planned": 6, "level": "Second year", "level_he": "שנה ב׳", "icon": "facade"
+    },
+    "structural-systems": {
+      "status": "coming-soon",
+      "title": "Structural systems", "title_he": "מערכות קונסטרוקטיביות",
+      "description": "Walls, frames, cores and slabs: how different structures carry loads, and how to choose one early in a design.",
+      "description_he": "קירות, מסגרות, גרעינים ותקרות: איך מבנים שונים נושאים עומסים, ואיך בוחרים ביניהם בשלב מוקדם בתכנון.",
+      "hours": 10, "units_planned": 8, "level": "Second year", "level_he": "שנה ב׳", "icon": "layers"
+    },
+    "fire-safety": {
+      "status": "coming-soon",
+      "title": "Fire safety in residential buildings", "title_he": "בטיחות אש בבנייני מגורים",
+      "description": "Escape routes, protected stairs, fire compartments and what the regulations ask of the architect.",
+      "description_he": "דרכי מילוט, מדרגות מוגנות, אזורי אש ומה התקנות דורשות מהאדריכל.",
+      "hours": 6, "units_planned": 5, "level": "Third year", "level_he": "שנה ג׳", "icon": "helmet"
+    },
+    "roofs-waterproofing": {
+      "status": "coming-soon",
+      "title": "Roofs and waterproofing", "title_he": "גגות ואיטום",
+      "description": "Flat roof layers, slopes and drains, and keeping water out of the building.",
+      "description_he": "שכבות הגג השטוח, שיפועים ונקזים, ואיך מונעים ממים להיכנס לבניין.",
+      "hours": 4, "units_planned": 4, "level": "Second year", "level_he": "שנה ב׳", "icon": "house"
+    },
+    "reading-drawings": {
+      "status": "coming-soon",
+      "title": "Reading construction drawings", "title_he": "קריאת תכניות עבודה",
+      "description": "Plans, sections and details: how the 3D building becomes a set of drawings, and back.",
+      "description_he": "תכניות, חתכים ופרטים: איך הבניין התלת־ממדי הופך לסט תכניות, ובחזרה.",
+      "hours": 5, "units_planned": 6, "level": "First year", "level_he": "שנה א׳", "icon": "section"
+    }
+  }
+}

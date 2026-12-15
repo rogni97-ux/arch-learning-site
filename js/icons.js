@@ -38,6 +38,15 @@ const PATHS = {
   trash:      '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   download:   '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   check:      '<path d="M5 12l5 5 9-10"/>',
+  back:       '<path d="M10 6l-6 6 6 6M4 12h16"/>',
+  arrow:      '<path d="M14 6l6 6-6 6M20 12H4"/>',
+  clock:      '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lock:       '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  book:       '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M8 7h7M8 10.5h5"/>',
+  units:      '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  question:   '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+  cap:        '<path d="M2 9l10-5 10 5-10 5-10-5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>',
+  orbit:      '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/><ellipse cx="12" cy="12" rx="11" ry="4" stroke-dasharray="2 2.5"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 };
 
