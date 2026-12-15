@@ -404,3 +404,17 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 [lang=he] .calc-section summary { font-family: "Frank Ruhl Libre", David, serif; }
 [lang=he] .calc-section summary::before { transform: rotate(135deg); }
 [lang=he] .calc-section[open] summary::before { transform: rotate(45deg); }
+
+/* "Back to unit": shown when Explore was opened from a course unit */
+#back-to-unit { position: fixed; z-index: 6; top: var(--gap); left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 2 * var(--gap) - 120px);
+  padding: 9px 16px; border-radius: 22px; background: var(--accent); color: #111; font-size: 13.5px; font-weight: 600;
+  text-decoration: none; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); white-space: nowrap; overflow: hidden; }
+#back-to-unit span { overflow: hidden; text-overflow: ellipsis; }
+#back-to-unit .icon { flex: none; width: 16px; height: 16px; }
+#back-to-unit:hover { background: #ff8f2b; }
+#back-to-unit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body.panel-open #back-to-unit { left: calc((100vw - var(--panel-width)) / 2); }
+@media (max-width: 800px) {
+  #back-to-unit, body.panel-open #back-to-unit { top: auto; bottom: 74px; left: 50%; z-index: 30; }
+}

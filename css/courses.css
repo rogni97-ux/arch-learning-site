@@ -58,14 +58,17 @@ body.page a { color: inherit; }
 .door { display: flex; align-items: flex-start; gap: 16px; padding: 24px; border-radius: 16px; text-decoration: none;
   background: rgba(30, 33, 37, .92); border: 1px solid var(--line);
   transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
-.door:hover, .door:focus-visible { transform: translateY(-3px); border-color: var(--accent); outline: none;
+.door:hover, .door:focus-visible { transform: translateY(-3px); border-color: var(--accent);
   box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+/* Keyboard focus: a white ring outside the card, visible on the orange door too */
+.door:focus-visible, a.course-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .door-icon { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px;
   background: rgba(255, 122, 0, .12); color: var(--accent); }
 .door-icon .icon { width: 28px; height: 28px; }
-.door-primary { background: var(--accent); border-color: var(--accent); color: #111; }
+/* "body.page a" sets links to the page text colour, so name the door fully to win */
+body.page a.door-primary { background: var(--accent); border-color: var(--accent); color: #111; }
 .door-primary .door-icon { background: rgba(0, 0, 0, .12); color: #111; }
-.door-primary .door-text, .door-primary .door-meta { color: rgba(0, 0, 0, .7); }
+.door-primary .door-text, .door-primary .door-meta { color: rgba(0, 0, 0, .78); }
 .door-primary:hover { border-color: #ffb066; }
 .door-body { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .door-title { font-size: 22px; font-weight: 600; }
@@ -97,7 +100,7 @@ body.page a { color: inherit; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin-bottom: 24px; }
 .course-card { display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 16px; text-decoration: none;
   background: var(--surface); border: 1px solid var(--line); transition: transform .15s, border-color .15s, box-shadow .15s; }
-a.course-card:hover, a.course-card:focus-visible { transform: translateY(-3px); border-color: var(--accent); outline: none;
+a.course-card:hover, a.course-card:focus-visible { transform: translateY(-3px); border-color: var(--accent);
   box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
 .card-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .card-top > .icon { width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: rgba(255, 122, 0, .12); color: var(--accent); }
@@ -113,7 +116,9 @@ a.course-card:hover .card-foot .btn { background: var(--accent); border-color: v
 .badge .icon { width: 14px; height: 14px; }
 .badge.done { background: rgba(63, 166, 107, .18); color: #7fd3a1; }
 /* Coming soon: faded, grey and not clickable */
-.course-card.locked { opacity: .42; filter: grayscale(1); cursor: not-allowed; border-style: dashed; user-select: none; }
+.course-card.locked { background: transparent; cursor: not-allowed; border-style: dashed; user-select: none; }
+.course-card.locked .card-top > .icon, .course-card.locked h2 { opacity: .6; }
+.course-card.locked .meta .icon { color: var(--muted); }
 .course-card.locked .card-top > .icon { background: #2d3136; color: var(--muted); }
 
 /* ---------- Course layout: unit list + main column ---------- */
@@ -230,3 +235,14 @@ a.course-card:hover .card-foot .btn { background: var(--accent); border-color: v
   .door, .course-card, .bar i { transition: none; }
   .option.chosen-wrong { animation: none; }
 }
+
+/* ---------- Small helpers ---------- */
+/* "Skip to content": hidden until it gets keyboard focus */
+.skip-link { position: fixed; z-index: 100; top: 8px; inset-inline-start: 8px; padding: 10px 16px; border-radius: 8px;
+  border: 0; background: var(--accent); color: #111; font: inherit; font-weight: 600; cursor: pointer;
+  transform: translateY(-160%); }
+.skip-link:focus-visible { transform: none; outline: 3px solid #fff; outline-offset: 2px; }
+.crumbs [aria-current] { color: var(--text); }
+.notice { padding: 10px 14px; border-radius: 10px; background: rgba(255, 122, 0, .12); color: var(--text); font-size: 14px; }
+.page-title:focus { outline: none; }
+.paper .draft { margin-bottom: 14px; }

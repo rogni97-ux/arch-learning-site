@@ -170,15 +170,22 @@ The site has three pages:
   (`js/landing.js`). An old link such as `index.html#/building/Envelope/Windows`
   is forwarded to `explore.html` with the same address, so shared links keep working.
 - **`explore.html`** — the 3D models and articles described above. The **Home**
-  button in the rail goes back to the start page.
+  button in the rail goes back to the start page, and **Courses** opens the course list.
+  When Explore is opened from a unit's "See it in the 3D model" button, the address
+  carries `?from=<course>/<unit>` and a **Back to unit** button shows over the model.
+  The welcome card is skipped when a link already points at a part or an article.
 - **`courses.html`** — the courses (`js/courses.js`), drawn from `content/courses.json`:
-  - `courses.html` lists every course with its hours and number of units. A course
-    with `"status": "coming-soon"` is shown faded with a lock and cannot be opened.
+  - `courses.html` lists every course with its length and number of units. For an
+    open course the length is the total of its units' `minutes`, so it always matches
+    them; the course's own `hours` is only used for coming-soon courses. A course
+    with `"status": "coming-soon"` is shown with a lock and cannot be opened; a link
+    straight to it shows a "Coming soon" page.
   - `courses.html#/<course>` shows the course: its units, a progress bar and a
     Start / Continue button.
   - `courses.html#/<course>/<unit>` shows one unit: the unit's article (the same
     Markdown file as in Explore, with calculators), a "See it in the 3D model" button
     (`"model"`: the address after `#` in explore.html), and the check questions.
+    A draft article (`status: draft`) shows the same "Draft" line as in Explore.
 
 **Questions.** A multiple-choice question has `options` and `answer` (the number of
 the right option, counting from 0). A number question has no `options`; give
