@@ -52,6 +52,15 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
     ${marked.parse(body)}
     ${after}`;
 
+  enhanceArticle(box);
+
+  panel.scrollTop = 0;
+  panel.setAttribute('aria-hidden', 'false');
+}
+
+// After an article's HTML is in place: fix image paths, wrap captioned images
+// in figures and start the calculators. Also used by the course pages.
+export function enhanceArticle(box) {
   // Image paths in Markdown are written relative to the article file
   // (e.g. ../images/stair.svg); fix them up for the page.
   box.querySelectorAll('img').forEach(img => {
@@ -73,9 +82,6 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
 
   // Interactive tools written in the article as <div data-calc="ramp"></div>
   mountCalculators(box);
-
-  panel.scrollTop = 0;
-  panel.setAttribute('aria-hidden', 'false');
 }
 
 // Read an article in the current language: content/articles/he/<file>.md for

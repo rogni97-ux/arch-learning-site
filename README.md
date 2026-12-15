@@ -11,6 +11,10 @@ A small website for architecture students: orbit a 3D building, click a part
 
 Articles live in [`content/articles/`](content/articles) as Markdown files.
 Open one on GitHub, click the pencil icon, edit, and "Commit changes".
+
+Courses live in [`content/courses.json`](content/courses.json): each course
+lists its hours and units, and each unit points to an article and has a few
+check questions. The note at the top of the file explains every field.
 The site updates by itself about a minute later.
 
 ## Running it on your own computer
@@ -27,7 +31,10 @@ Then open <http://localhost:8000>.
 ## Folder layout
 
 ```
-index.html              the page skeleton
+index.html              the start page: two buttons, Courses and Explore
+explore.html            the 3D viewer and articles (old index.html#/... links redirect here)
+courses.html            course list, course overview and units (js/courses.js)
+content/courses.json    the courses, their units and check questions
 css/style.css           colours, fonts, layout
 js/main.js              the 3D viewer (load model, hover, click, isolate)
 js/articles.js          loads a Markdown article into the side panel

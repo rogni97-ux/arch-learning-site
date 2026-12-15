@@ -11,7 +11,7 @@ files to the visitor's browser, and the browser does all the work.
 
 ```
  Visitor's browser
-   │  1. downloads index.html  (the page skeleton)
+   │  1. downloads explore.html  (the page skeleton)
    │  2. downloads css + js    (the look, and the program)
    │  3. js downloads building.glb       (the 3D model)
    │  4. js downloads content/models.json + taxonomies.json (what each layer is called, how parts are grouped)
@@ -20,7 +20,7 @@ files to the visitor's browser, and the browser does all the work.
 
 ## 2. The three languages, in one line each
 
-- **HTML** (`index.html`) — *what* is on the page: a 3D area, a sidebar, an article panel.
+- **HTML** (`explore.html`) — *what* is on the page: a 3D area, a sidebar, an article panel.
 - **CSS** (`css/style.css`) — *how it looks*: colours, fonts, the panel sliding in.
 - **JavaScript** (`js/*.js`) — *what it does*: loads the model, reacts to the mouse.
 
@@ -161,6 +161,41 @@ opens and searches its title, tags and text. Every word you type must appear;
 title matches come first, then tags (e.g. "SI 2378"), then body text. Hovering
 a result highlights that part in the model; Enter or a click opens it. New
 articles are searchable automatically once they are listed in `models.json`.
+
+## 4d. Start page and courses
+
+The site has three pages:
+
+- **`index.html`** — the start page with two buttons, **Courses** and **Explore**
+  (`js/landing.js`). An old link such as `index.html#/building/Envelope/Windows`
+  is forwarded to `explore.html` with the same address, so shared links keep working.
+- **`explore.html`** — the 3D models and articles described above. The **Home**
+  button in the rail goes back to the start page.
+- **`courses.html`** — the courses (`js/courses.js`), drawn from `content/courses.json`:
+  - `courses.html` lists every course with its hours and number of units. A course
+    with `"status": "coming-soon"` is shown faded with a lock and cannot be opened.
+  - `courses.html#/<course>` shows the course: its units, a progress bar and a
+    Start / Continue button.
+  - `courses.html#/<course>/<unit>` shows one unit: the unit's article (the same
+    Markdown file as in Explore, with calculators), a "See it in the 3D model" button
+    (`"model"`: the address after `#` in explore.html), and the check questions.
+
+**Questions.** A multiple-choice question has `options` and `answer` (the number of
+the right option, counting from 0). A number question has no `options`; give
+`answer` as a number, a `tolerance` and a `unit`. Every question has a short
+`explain` shown once it is answered correctly. Hebrew goes in `q_he`,
+`options_he`, `explain_he`, as with `label_he` elsewhere.
+
+**Progress.** A unit is complete when all its questions are answered correctly
+(a unit without questions gets a "Mark as complete" button). Progress is kept in
+the visitor's browser (`localStorage`, key `courseProgress`); there are no
+accounts yet, so it does not move between devices. "Reset my progress" clears it
+for one course.
+
+**To add a course:** copy an existing course block in `content/courses.json`, give
+it a new ID (used in links, so never rename it later), and list its units. To
+announce a course before it is written, add it with `"status": "coming-soon"`,
+`hours` and `units_planned`.
 
 ## 5. The camera ("isometric")
 
