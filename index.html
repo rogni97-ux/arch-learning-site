@@ -9,8 +9,10 @@
   <script>if (location.hash.startsWith('#/')) location.replace('explore.html' + location.hash);</script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/courses.css">
+  <link rel="stylesheet" href="css/studio.css">
 </head>
-<!-- The start page: two doors into the site, Courses and Explore.
+<!-- The start page. Main door: the lesson studio for lecturers (and the
+     lesson page for their students). Courses and Explore come second.
      Texts come from js/i18n.js (data-i18n="key"). -->
 <body class="page landing">
   <header class="topbar">
@@ -20,27 +22,47 @@
 
   <main class="hero">
     <p class="eyebrow" data-i18n="landingEyebrow"></p>
-    <h1 data-i18n="landingTitle">Learn how buildings are put together</h1>
+    <h1 data-i18n="landingTitle">Teach with your own 3D model</h1>
     <p class="lead" data-i18n="landingText"></p>
 
+    <!-- The main way in: lecturers build a lesson on their own model;
+         students open the lesson their lecturer shared. -->
     <nav class="doors">
-      <a class="door door-primary" href="courses.html">
-        <span class="door-icon" data-icon="cap"></span>
+      <a class="door door-primary" href="studio.html">
+        <span class="door-icon" data-icon="teach"></span>
         <span class="door-body">
-          <span class="door-title" data-i18n="goCourses">Courses</span>
-          <span class="door-text" data-i18n="goCoursesText"></span>
-          <span class="door-meta" id="courses-meta"></span>
+          <span class="door-title" data-i18n="goStudio">Lesson studio</span>
+          <span class="door-text" data-i18n="goStudioText"></span>
+          <span class="door-meta" id="studio-meta"></span>
         </span>
         <span class="door-arrow" data-icon="arrow"></span>
       </a>
-      <a class="door" href="explore.html">
-        <span class="door-icon" data-icon="orbit"></span>
+      <a class="door" href="lesson.html">
+        <span class="door-icon" data-icon="cap"></span>
         <span class="door-body">
-          <span class="door-title" data-i18n="goExplore">Explore</span>
-          <span class="door-text" data-i18n="goExploreText"></span>
-          <span class="door-meta" id="explore-meta"></span>
+          <span class="door-title" data-i18n="goLesson">Open a lesson</span>
+          <span class="door-text" data-i18n="goLessonText"></span>
         </span>
         <span class="door-arrow" data-icon="arrow"></span>
+      </a>
+    </nav>
+
+    <ol class="steps landing-steps" >
+      <li><b>1</b><span data-i18n="step1"></span></li>
+      <li><b>2</b><span data-i18n="step2"></span></li>
+      <li><b>3</b><span data-i18n="step3"></span></li>
+    </ol>
+
+    <!-- Secondary: the site's own courses and sample models -->
+    <p class="also-title" id="also" data-i18n="alsoHere">Or use our own material</p>
+    <nav class="side-doors" aria-labelledby="also">
+      <a class="side-door" href="courses.html">
+        <span data-icon="book"></span>
+        <span><b data-i18n="goCourses">Courses</b><small data-i18n="goCoursesShort"></small><small class="door-meta" id="courses-meta"></small></span>
+      </a>
+      <a class="side-door" href="explore.html">
+        <span data-icon="orbit"></span>
+        <span><b data-i18n="goExplore">Explore</b><small data-i18n="goExploreShort"></small><small class="door-meta" id="explore-meta"></small></span>
       </a>
     </nav>
   </main>

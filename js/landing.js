@@ -1,6 +1,6 @@
 // =============================================================
-//  landing.js — the start page (index.html): Courses or Explore
-//  Fills in the texts and the small counts under each button.
+//  landing.js — the start page (index.html): the lesson studio first,
+//  Courses and Explore second. Fills in the texts and the small counts.
 // =============================================================
 import { t, lang, switchLanguage, translatePage } from './i18n.js';
 import { icon } from './icons.js';
@@ -26,3 +26,8 @@ getJSON('content/courses.json').then(data => {
 getJSON('content/models.json').then(data => {
   if (data) document.getElementById('explore-meta').textContent = t('exploreCount', Object.keys(data.models).length);
 });
+
+// "3 lessons in this browser", when the lecturer already has some
+import('./lesson-store.js').then(s => s.listLessons()).then(list => {
+  if (list.length) document.getElementById('studio-meta').textContent = t('lessonsHere', list.length);
+}).catch(() => {});

@@ -7,6 +7,8 @@
 //  To add a language: add a block below and a folder content/articles/<code>/.
 // =============================================================
 
+import { STUDIO_TEXT } from './i18n-studio.js';
+
 // View cube face names: English in every language, as on CAD/BIM tools.
 const TEXT_CUBE_EN = { top: 'TOP', bottom: 'BOTTOM', front: 'FRONT', back: 'BACK', right: 'RIGHT', left: 'LEFT' };
 
@@ -286,6 +288,9 @@ const TEXT = {
     articleNotFoundText: '*אין ערך בכתובת הזו. בדקו את הקישור, או בחרו חלק במודל.*',
   },
 };
+
+// The start page, lesson studio and lesson page have their own list.
+for (const code of Object.keys(TEXT)) Object.assign(TEXT[code], STUDIO_TEXT[code]);
 
 export const LANGS = Object.keys(TEXT);
 const stored = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
