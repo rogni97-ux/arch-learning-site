@@ -1,0 +1,18 @@
+{
+  "_help": "Articles of this site that a lecturer can attach to a layer of their own model (studio.html). 'slug' is the file name in content/articles (and content/articles/he) without .md. 'match' are words that, when found in a layer's name, make the studio suggest this article for it.",
+  "articles": [
+    { "slug": "stairs",             "title": "Stairs",             "title_he": "מדרגות",          "topic": "Circulation", "match": ["stair", "step", "landing", "מדרג"] },
+    { "slug": "ramps",              "title": "Ramps",              "title_he": "רמפות",           "topic": "Circulation", "match": ["ramp", "רמפ"] },
+    { "slug": "balconies",          "title": "Balconies",          "title_he": "מרפסות",          "topic": "Circulation", "match": ["balcon", "terrace", "מרפס"] },
+    { "slug": "floor-slabs",        "title": "Floor slabs",        "title_he": "תקרות",           "topic": "Structure",   "match": ["slab", "floor", "תקר", "רצפ"] },
+    { "slug": "load-bearing-walls", "title": "Load-bearing walls", "title_he": "קירות נושאים",    "topic": "Structure",   "match": ["construction", "bearing", "shear", "core", "concrete wall", "קיר נושא"] },
+    { "slug": "beams",              "title": "Beams",              "title_he": "קורות",           "topic": "Structure",   "match": ["beam", "girder", "lintel", "קור"] },
+    { "slug": "windows",            "title": "Windows",            "title_he": "חלונות",          "topic": "Envelope",    "match": ["window", "glaz", "glass", "חלון"] },
+    { "slug": "stone-cladding",     "title": "Stone cladding",     "title_he": "חיפוי אבן",       "topic": "Envelope",    "match": ["stone", "cladding", "facade", "חיפוי", "אבן"] },
+    { "slug": "flat-roof-drainage", "title": "Flat-roof drainage", "title_he": "ניקוז גג שטוח",   "topic": "Envelope",    "match": ["roof", "drain", "גג"] },
+    { "slug": "circulation",        "title": "Circulation",        "title_he": "תנועה",           "topic": "Overview",    "match": ["circulation"] },
+    { "slug": "structure",          "title": "Structure",          "title_he": "שלד",             "topic": "Overview",    "match": ["structure", "שלד"] },
+    { "slug": "envelope",           "title": "Envelope",           "title_he": "מעטפת",           "topic": "Overview",    "match": ["envelope", "מעטפת"] },
+    { "slug": "calculators",        "title": "Calculators",        "title_he": "מחשבונים",        "topic": "Tools",       "match": [] }
+  ]
+}

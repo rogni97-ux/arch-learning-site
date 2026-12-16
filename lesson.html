@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson · Building Anatomy</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/courses.css">
+  <link rel="stylesheet" href="css/studio.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./js/vendor/three.module.min.js",
+      "three/addons/": "./js/vendor/addons/",
+      "marked": "./js/vendor/marked.esm.js",
+      "dompurify": "./js/vendor/purify.es.mjs"
+    }
+  }
+  </script>
+</head>
+<!-- A lesson as students see it: the lecturer's model, and what the
+     lecturer attached to each layer. Opened in one of three ways:
+       lesson.html                 choose / drop a lesson file (.balesson)
+       lesson.html?src=<address>   a lesson file that is online
+       lesson.html?id=<id>         a lesson saved in this browser (the studio's preview)
+     Drawn by js/lesson.js. -->
+<body class="page lesson">
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark">BA</span><span data-i18n="brand">Building Anatomy</span></a>
+    <div id="top-actions" class="top-actions"></div>
+    <button id="lang" class="topbar-btn" type="button"></button>
+  </header>
+  <main id="app"><p class="loading-line">Loading…</p></main>
+  <script type="module" src="js/lesson.js"></script>
+</body>
+</html>
