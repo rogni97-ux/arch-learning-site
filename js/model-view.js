@@ -18,6 +18,25 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+// Exporters often compress models: Draco or Meshopt for the geometry
+// (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
+// The decoders are stored with the site in js/vendor/addons/libs/.
+const VENDOR = new URL('./vendor/addons/libs/', import.meta.url).href;
+const draco = new DRACOLoader().setDecoderPath(VENDOR + 'draco/gltf/');
+
+// Turn the loader's technical message into something a lecturer can act on.
+// The text keys are in js/i18n-studio.js.
+export function modelErrorKey(err) {
+  const m = String(err?.message || err);
+  if (/Unexpected token|JSON|Invalid typed array|magic|Unsupported asset/i.test(m)) return 'errNotGltf';
+  if (/external|Failed to load buffer|Failed to fetch|\.bin/i.test(m)) return 'errExternalFiles';
+  if (/extension|required|Loader instance|DRACOLoader|KTX2|Meshopt/i.test(m)) return 'errUnsupported';
+  return 'errUnknown';
+}
 
 const COLORS = {
   background: 0x15171a,
@@ -106,7 +125,12 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
 
   // ---------- Loading and finding the layers ----------
   async function load(buffer) {
-    const gltf = await new GLTFLoader().parseAsync(buffer, '');
+    const loader = new GLTFLoader()
+      .setDRACOLoader(draco)
+      .setMeshoptDecoder(MeshoptDecoder)
+      .setKTX2Loader(new KTX2Loader().setTranscoderPath(VENDOR + 'basis/').detectSupport(renderer));
+    const gltf = await loader.parseAsync(buffer, '');
+    if (!gltf.scene) throw new Error('Unsupported asset: no scene');
     if (root) { scene.remove(root); root.traverse(o => o.geometry?.dispose()); }
     root = gltf.scene;
     root.updateMatrixWorld(true);

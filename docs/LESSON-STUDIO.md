@@ -26,6 +26,12 @@ ArchiCAD and Blender can all export one. `js/model-view.js` reads it:
 
 So the advice for lecturers is simply: **keep your layers when exporting.**
 
+Compressed models work too: Draco and Meshopt geometry and KTX2 textures. The
+decoders are stored with the site in `js/vendor/addons/libs/`. A `.gltf` that
+keeps its geometry in a separate `.bin` file cannot be read from one upload;
+the studio then explains how to export a single `.glb` instead, and offers to
+remove the broken lesson.
+
 ## 2. What a lecturer can attach to a layer
 
 | Type | Notes |
