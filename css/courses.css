@@ -61,7 +61,7 @@ body.page a { color: inherit; }
 .door:hover, .door:focus-visible { transform: translateY(-3px); border-color: var(--accent);
   box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
 /* Keyboard focus: a white ring outside the card, visible on the orange door too */
-.door:focus-visible, a.course-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.door:focus-visible, a.course-card:focus-visible, .side-door:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .door-icon { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px;
   background: rgba(255, 122, 0, .12); color: var(--accent); }
 .door-icon .icon { width: 28px; height: 28px; }

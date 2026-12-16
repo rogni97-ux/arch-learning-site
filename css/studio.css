@@ -242,7 +242,7 @@ html:has(body.workspace) { height: 100%; overflow: hidden; }
 .side-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); gap: 12px; }
 .side-door { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line);
   background: rgba(30, 33, 37, .7); text-decoration: none; transition: border-color .15s; }
-.side-door:hover, .side-door:focus-visible { border-color: var(--accent); outline: none; }
+.side-door:hover, .side-door:focus-visible { border-color: var(--accent); }
 .side-door > span:first-child { color: var(--accent); display: grid; }
 .side-door > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .side-door small { font-size: 12.5px; color: var(--muted); }
