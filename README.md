@@ -1,10 +1,15 @@
 # Building Anatomy — interactive learning site
 
-A small website for architecture students: orbit a 3D building, click a part
-(stairs, walls, windows…), and read a short Wikipedia-style article about it.
+A website for architecture lecturers and their students. The main way in is
+the **lesson studio**: a lecturer uploads their own 3D model, attaches
+articles, notes, links, files and check questions to its layers, and shares
+the result with students as one lesson file. The site's own Courses and
+Explore (sample buildings with Wikipedia-style articles) are still there, as
+second options on the start page.
 
 - **Live site:** see the link in the pull request / GitHub Pages settings.
 - **New here?** Start with [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+- **Lesson studio:** [docs/LESSON-STUDIO.md](docs/LESSON-STUDIO.md).
 - **Map of categories and pages:** [docs/SYSTEM-MAP.md](docs/SYSTEM-MAP.md).
 
 ## Editing text (no code needed)
@@ -31,7 +36,13 @@ Then open <http://localhost:8000>.
 ## Folder layout
 
 ```
-index.html              the start page: two buttons, Courses and Explore
+index.html              the start page: lesson studio first, Courses and Explore second
+studio.html             the lesson studio for lecturers (js/studio.js)
+lesson.html             a lesson as students see it (js/lesson.js)
+js/model-view.js        3D viewer for any uploaded model; finds its layers
+js/lesson-store.js      saves lessons in the browser, exports / imports lesson files
+js/i18n-studio.js       English and Hebrew text of the start page, studio and lesson page
+content/library.json    the site's articles a lecturer can attach to a layer
 explore.html            the 3D viewer and articles (old index.html#/... links redirect here)
 courses.html            course list, course overview and units (js/courses.js)
 content/courses.json    the courses, their units and check questions
@@ -42,7 +53,7 @@ js/icons.js             the small line icons in the sidebar
 js/viewcube.js          the camera cube in the corner
 js/section.js           the section cut tool
 js/i18n.js              interface text in English and Hebrew
-js/vendor/              third-party libraries (three.js, marked), MIT licence
+js/vendor/              third-party libraries (three.js, marked: MIT; DOMPurify: Apache-2.0 / MPL-2.0)
 model/*.glb             the 3D models (medium building + placeholders for the other scales)
 content/models.json     every model, its layers, their articles, systems and disciplines
 content/taxonomies.json the "Browse by" lists: systems, disciplines

@@ -1,0 +1,266 @@
+// =============================================================
+//  model-view.js — a 3D viewer for ANY model a lecturer uploads
+//
+//  Used by the lesson studio (studio.html) and the student lesson page
+//  (lesson.html). Unlike js/main.js, it knows nothing about our own
+//  models: it reads the layers straight from the file.
+//
+//  How layers are found: Rhino, Revit, SketchUp, Blender… export each
+//  layer (or category / tag / collection) as a named group, with the
+//  surfaces inside it. So every group that directly holds surfaces is a
+//  layer. A group with only one group inside ("Windows > Geometry") is
+//  treated as one layer, named after the outer group.
+//
+//  const view = createModelView(container, { onPick, onHover });
+//  const layers = await view.load(arrayBuffer);  // [{ key, name, group, count }]
+//  view.select(key)  view.setHidden(keys)  view.setMarked(keys)  view.frame(key)
+// =============================================================
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const COLORS = {
+  background: 0x15171a,
+  model: 0x3a3e44,     // dark "clay"
+  marked: 0x4d5a66,    // layers that have content for students (a little bluer)
+  glass: 0x22303a,
+  edges: 0x6b7078,
+  hover: 0xff9a3c,
+  selected: 0xff7a00,
+};
+const GHOST = 0.1;        // how visible the rest stays when a layer is selected
+const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
+const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize();
+
+// "Walls_1" (three.js makes duplicate names unique) -> "Walls"; "Stone_cladding" -> "Stone cladding"
+export const prettyName = n => (n || '').replace(/_\d+$/, '').replace(/_/g, ' ').trim();
+
+export function createModelView(container, { onPick = () => {}, onHover = () => {} } = {}) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(COLORS.background);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1e5, 1e5);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  sun.position.set(1, 2, 1.5);
+  scene.add(sun);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2;
+  controls.zoomToCursor = true;
+
+  let dirty = 2;
+  const invalidate = () => (dirty = 2);
+  controls.addEventListener('change', invalidate);
+
+  let root = null;        // the loaded model
+  let parts = {};         // key -> { mesh, lines, box }
+  let selected = null, hovered = null;
+  let hidden = new Set(), marked = new Set();
+  let viewSize = 10;      // how much of the model fits on screen (world units)
+  let anim = null;
+
+  function resize() {
+    const w = container.clientWidth || 1, h = container.clientHeight || 1;
+    renderer.setSize(w, h);
+    const a = w / h;
+    camera.left = -viewSize * a / 2; camera.right = viewSize * a / 2;
+    camera.top = viewSize / 2; camera.bottom = -viewSize / 2;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }
+  new ResizeObserver(resize).observe(container);
+
+  // Move the camera so a box fills the view (iso direction, smooth unless instant).
+  function frameBox(box, instant = false) {
+    if (!box || box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3()).length() || 1;
+    const dir = instant ? ISO_DIR : camera.position.clone().sub(controls.target).normalize();
+    const to = { target: center, pos: center.clone().add(dir.multiplyScalar(size * 2)), zoom: 1, size: size * 1.05 };
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      controls.target.copy(to.target); camera.position.copy(to.pos);
+      camera.zoom = 1; viewSize = to.size; resize(); controls.update();
+      return;
+    }
+    anim = { t0: performance.now(), from: { target: controls.target.clone(), pos: camera.position.clone(), size: viewSize / camera.zoom }, to };
+  }
+
+  function step(now) {
+    if (anim) {
+      const k = Math.min(1, (now - anim.t0) / 450), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      controls.target.lerpVectors(anim.from.target, anim.to.target, e);
+      camera.position.lerpVectors(anim.from.pos, anim.to.pos, e);
+      camera.zoom = 1; viewSize = anim.from.size + (anim.to.size - anim.from.size) * e;
+      resize();
+      if (k === 1) anim = null;
+    }
+    controls.update();
+    if (dirty > 0) { renderer.render(scene, camera); dirty--; }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+
+  // ---------- Loading and finding the layers ----------
+  async function load(buffer) {
+    const gltf = await new GLTFLoader().parseAsync(buffer, '');
+    if (root) { scene.remove(root); root.traverse(o => o.geometry?.dispose()); }
+    root = gltf.scene;
+    root.updateMatrixWorld(true);
+    // Models from CAD are often Z-up and in millimetres; three.js is Y-up.
+    // glTF exporters already convert, so nothing to do here.
+
+    // One object of the file can hold several surfaces (one per material):
+    // three.js then wraps them in a group. That group is the object, not a layer.
+    const assoc = gltf.parser.associations;
+    const isObject = n => n.isMesh || assoc.get(n)?.meshes !== undefined;
+    const layerNodeOf = mesh => {
+      let n = mesh.parent;
+      while (n && n !== root && isObject(n)) n = n.parent;     // surfaces inside an object
+      if (!n || n === root) return null;
+      while (n.parent && n.parent !== root && n.parent.children.length === 1 && n.parent.name) n = n.parent;
+      return n;
+    };
+    const pathOf = n => { const p = []; for (; n && n !== root; n = n.parent) p.unshift(n.name || '·'); return p; };
+
+    const surfaces = new Map(); // layer node (or null) -> [mesh]
+    const drop = [];
+    root.traverse(o => {
+      if (o.isLine || o.isPoints) drop.push(o);
+      if (!o.isMesh) return;
+      const n = layerNodeOf(o);
+      if (!surfaces.has(n)) surfaces.set(n, []);
+      surfaces.get(n).push(o);
+      drop.push(o);
+    });
+    const modelBox = new THREE.Box3().setFromObject(root);
+    drop.forEach(o => o.removeFromParent());
+
+    // Paths, without the wrapper groups every layer shares ("01_MODEL/01_Building").
+    const entries = [...surfaces].map(([node, list]) => ({ node, list, path: node ? pathOf(node) : ['Model'] }));
+    let common = 0;
+    if (entries.length > 1) {
+      while (entries.every(e => e.path.length > common + 1 && e.path[common] === entries[0].path[common])) common++;
+    } else if (entries.length === 1) common = entries[0].path.length - 1;
+
+    parts = {};
+    const layers = [];
+    const used = new Set();
+    for (const { list, path } of entries) {
+      let key = path.join('/');
+      while (used.has(key)) key += '+';
+      used.add(key);
+      const short = path.slice(common);
+      const isGlass = list.filter(m => [m.material].flat().some(mt => mt?.transparent || /glass|glaz/i.test(mt?.name))).length > list.length / 2
+        || /glass|glaz|window pane/i.test(short.at(-1));
+      parts[key] = buildLayer(key, list, isGlass);
+      layers.push({ key, name: prettyName(short.at(-1)), group: short.slice(0, -1).map(prettyName).join(' / '), count: list.length });
+    }
+    selected = hovered = null; hidden = new Set(); marked = new Set();
+    paint();
+    frameBox(modelBox, true);
+    return layers;
+  }
+
+  // Each layer becomes ONE surface mesh and ONE outline (fast, even with
+  // thousands of small surfaces from CAD).
+  function buildLayer(key, list, isGlass) {
+    const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const pos = [], nrm = [], edge = [];
+    const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
+    for (const m of list) {
+      mat.multiplyMatrices(toRoot, m.matrixWorld);
+      nmat.getNormalMatrix(mat);
+      let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+      if (!g.attributes.normal) { g = g === m.geometry ? g.clone() : g; g.computeVertexNormals(); }
+      const P = g.attributes.position, N = g.attributes.normal;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize(); nrm.push(v.x, v.y, v.z);
+      }
+      const E = new THREE.EdgesGeometry(m.geometry, EDGE_ANGLE).attributes.position;
+      for (let i = 0; i < E.count; i++) { v.fromBufferAttribute(E, i).applyMatrix4(mat); edge.push(v.x, v.y, v.z); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
+    const surf = new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
+      roughness: isGlass ? 0.2 : 0.85, metalness: isGlass ? 0.3 : 0, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mesh = new THREE.Mesh(geo, surf);
+    mesh.userData = { key, isGlass };
+    const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: COLORS.edges }));
+    lines.raycast = () => {};
+    root.add(mesh, lines);
+    if (!root.parent) scene.add(root);
+    geo.computeBoundingBox();
+    const box = geo.boundingBox.clone().applyMatrix4(root.matrixWorld);
+    return { mesh, lines, box };
+  }
+
+  // ---------- Colours: selected, hovered, ghosted, hidden ----------
+  function paint() {
+    for (const [key, p] of Object.entries(parts)) {
+      const isHidden = hidden.has(key);
+      p.mesh.visible = p.lines.visible = !isHidden;
+      const ghost = selected && key !== selected;
+      const m = p.mesh.material;
+      const base = p.mesh.userData.isGlass ? COLORS.glass : marked.has(key) ? COLORS.marked : COLORS.model;
+      m.color.setHex(key === selected ? COLORS.selected : key === hovered ? COLORS.hover : base);
+      m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
+      p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
+      p.lines.material.color.setHex(key === selected ? 0xffc48a : COLORS.edges);
+    }
+    invalidate();
+  }
+
+  // ---------- Mouse: hover and click ----------
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function pickAt(ev) {
+    if (!root) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(Object.values(parts).map(p => p.mesh).filter(m => m.visible), false);
+    // While a layer is selected the others are see-through: click through them.
+    const solid = hits.find(h => !selected || h.object.userData.key === selected);
+    return (solid ?? hits[0])?.object.userData.key ?? null;
+  }
+  let down = null;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', e => (down = { x: e.clientX, y: e.clientY }));
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+    down = null;
+    onPick(pickAt(e));
+  });
+  el.addEventListener('pointermove', e => {
+    if (e.buttons || e.pointerType === 'touch') return;
+    const k = pickAt(e);
+    if (k !== hovered) { hovered = k; paint(); onHover(k, e); }
+    else if (k) onHover(k, e);
+  });
+  el.addEventListener('pointerleave', () => { if (hovered) { hovered = null; paint(); onHover(null); } });
+
+  return {
+    load,
+    select(key) { selected = key && parts[key] ? key : null; paint(); },
+    hover(key) { hovered = key; paint(); },
+    setHidden(keys) { hidden = new Set(keys); paint(); },
+    setMarked(keys) { marked = new Set(keys); paint(); },
+    frame(key) {
+      if (key && parts[key]) return frameBox(parts[key].box);
+      const all = new THREE.Box3();
+      for (const [k, p] of Object.entries(parts)) if (!hidden.has(k)) all.union(p.box);
+      frameBox(all);
+    },
+    snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.8); },
+    resize,
+  };
+}
