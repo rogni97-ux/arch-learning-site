@@ -280,6 +280,8 @@ async function changeModel(id) {
   cur = m;
   lastInLevel[MODELS[id].level] = id;
   scene.add(m.root);
+  // A section cut belongs to the model it was made on: start the next one uncut.
+  if (section.on) section.setOn(false);
   section.setModel(m);
   selected = group = hovered = preview = focused = focusBox = null;
   buildSidebar();
@@ -560,7 +562,10 @@ async function route() {
     paint();
     frame(cur.box);
     const a = settings.articles?.[article];
-    await showArticle({ file: article, title: a ? L(a) : article, crumb: esc(tr('articleWhere')) });
+    await showArticle({
+      file: article, title: a ? L(a) : tr('articleNotFound'), crumb: esc(tr('articleWhere')),
+      fallback: a ? tr('notWritten') : tr('articleNotFoundText'),
+    });
     decorateLinks();
   } else if (cur.parts[key]) {
     // ----- one part -----
@@ -829,15 +834,36 @@ toggleList.onclick = () => {
 // Calculators page (ramp, stair, roof drainage), see js/calculators.js
 // Back to the landing page (Courses / Explore).
 const homeBtn = document.getElementById('home-btn');
-homeBtn.innerHTML = `${icon('back')}<span class="lbl">${tr('homePage')}</span>`;
+homeBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('homePage')}</span>`;
 homeBtn.title = tr('homePageTip');
 homeBtn.onclick = () => (location.href = './');
+// To the course list.
+const coursesBtn = document.getElementById('courses-btn');
+coursesBtn.innerHTML = `${icon('cap')}<span class="lbl">${tr('goCourses')}</span>`;
+coursesBtn.title = tr('coursesTip');
+coursesBtn.onclick = () => (location.href = 'courses.html');
+// Came here from a course unit ("See it in the 3D model" adds ?from=<course>/<unit>):
+// show a "Back to unit" button over the model. The ?from= part stays in the
+// address while you click around, so the button stays too.
+const fromUnit = new URLSearchParams(location.search).get('from');
+if (fromUnit) {
+  const [cid, uid] = fromUnit.split('/');
+  fetch('content/courses.json').then(r => r.json()).then(data => {
+    const u = data.courses?.[cid]?.units?.find(x => x.id === uid);
+    if (!u) return;
+    const a = document.createElement('a');
+    a.id = 'back-to-unit';
+    a.href = `courses.html#/${encodeURIComponent(cid)}/${encodeURIComponent(uid)}`;
+    a.innerHTML = `${icon('back')}<span>${esc(tr('backToUnit', u[`title_${lang}`] ?? u.title))}</span>`;
+    document.body.append(a);
+  }).catch(() => {});
+}
 const calcBtn = document.getElementById('calc-btn');
 calcBtn.innerHTML = `${icon('calc')}<span class="lbl">${tr('calculators')}</span>`;
 calcBtn.title = tr('calculatorsTip');
 calcBtn.onclick = () => (location.hash = '#/article/calculators');
 const resetBtn = document.getElementById('reset');
-resetBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('reset')}</span>`;
+resetBtn.innerHTML = `${icon('recenter')}<span class="lbl">${tr('reset')}</span>`;
 resetBtn.title = tr('reset');
 // Language switch: English <-> Hebrew (reloads the page, keeps the address).
 const langBtn = document.getElementById('lang');
@@ -1041,7 +1067,9 @@ function closeWelcome() { welcome.hidden = true; save('welcomed', true); }
 document.getElementById('welcome-ok').onclick = closeWelcome;
 renderer.domElement.addEventListener('pointerdown', () => !welcome.hidden && closeWelcome());
 document.querySelector('.rail-brand').onclick = () => (welcome.hidden = false);
-welcome.hidden = saved('welcomed', false);
+// Shown on the first visit only, and not when a link points at a part or an
+// article (e.g. from a course): then the reader came to see that part.
+welcome.hidden = saved('welcomed', false) || location.hash.length > 2;
 
 // Keyboard: "/" jumps to search; Escape closes the welcome card.
 window.addEventListener('keydown', e => {

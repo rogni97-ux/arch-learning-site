@@ -12,6 +12,7 @@ const PATHS = {
   tag:        '<path d="M3 12V3h9l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
   search:     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   home:       '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+  recenter:   '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/>',
   list:       '<path d="M9 6h12M9 12h12M9 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
   chevron:    '<path d="M9 6l6 6-6 6"/>',
   rotate:     '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>',

@@ -21,7 +21,8 @@ export async function initSearch(entries, onPreview) {
   index = await Promise.all(entries.map(async e => {
     const { meta, body } = parseFrontMatter(await read(e.file));
     // Strip Markdown symbols so snippets read as plain text.
-    const text = body.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // HTML tags (e.g. the calculators' <details>) are dropped first.
+    const text = body.replace(/<[^>]+>/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/[#*>|_`-]+/g, ' ').replace(/\s+/g, ' ').trim();
     return { hash: e.hash, title: e.title || meta.title || e.file, where: e.where, tags: meta.tags || '', text };
   }));
