@@ -406,7 +406,16 @@ const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 const tooltip = document.getElementById('tooltip');
 
+// At most one hover test per frame: a ray test walks every triangle of the
+// model, and a mouse can send several moves per frame.
+let lastMove = null, hoverQueued = false;
 renderer.domElement.addEventListener('pointermove', e => {
+  lastMove = e;
+  if (hoverQueued) return;
+  hoverQueued = true;
+  requestAnimationFrame(() => { hoverQueued = false; onHoverMove(lastMove); });
+});
+function onHoverMove(e) {
   if (!cur) return;
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   // Over the view cube: show where a click would turn the camera.
@@ -427,7 +436,7 @@ renderer.domElement.addEventListener('pointermove', e => {
     tooltip.style.left = e.clientX + 14 + 'px';
     tooltip.style.top = e.clientY + 14 + 'px';
   }
-});
+}
 
 // A "click" only counts if the mouse barely moved (otherwise it was an orbit drag).
 let downAt = null;
@@ -435,6 +444,7 @@ renderer.domElement.addEventListener('pointerdown', e => (downAt = [e.clientX, e
 renderer.domElement.addEventListener('pointerup', e => {
   if (!cur || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   if (viewCube.click(e.clientX, e.clientY)) return;
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   const hit = pickHit();
   const key = hit?.object.userData.key ?? null;
   if (!key) { if (selected || group) location.hash = '#/' + cur.id; return; } // empty space = deselect
@@ -638,7 +648,12 @@ function partList(keys) {
 
 document.getElementById('close').onclick = () => (location.hash = '#/' + cur.id);
 document.getElementById('reset').onclick = () => (location.hash = '#/' + cur.id);
-window.addEventListener('keydown', e => e.key === 'Escape' && document.activeElement?.id !== 'search' && !doodle.on && (location.hash = '#/' + cur.id));
+// Escape closes the article, unless it is closing something else first
+// (the search box, draw mode, the model menu or the welcome card).
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !cur || document.activeElement?.id === 'search' || doodle.on || !modelMenu.hidden || !welcome.hidden) return;
+  location.hash = '#/' + cur.id;
+});
 
 // ---------- 9. Sidebar: model switcher, "Browse by", and the grouped part list ----------
 function setBrowseBy(tax) {
@@ -734,7 +749,6 @@ const openGroups = new Set();
 const groupId = term => `${cur.id}|${browseBy}|${term}`;
 
 function buildSidebar() {
-  // Rail: one icon per model, one per "Browse by" list.
   // Rail: one icon per scale. A scale with several models opens a menu.
   const curLevel = MODELS[cur.id].level;
   railButtons(document.getElementById('model-switch'),
@@ -831,8 +845,7 @@ toggleList.onclick = () => {
   const b = document.body.classList;
   if (b.contains('panel-open')) b.toggle('list-pinned'); else b.toggle('list-hidden');
 };
-// Calculators page (ramp, stair, roof drainage), see js/calculators.js
-// Back to the landing page (Courses / Explore).
+// Back to the start page.
 const homeBtn = document.getElementById('home-btn');
 homeBtn.innerHTML = `${icon('home')}<span class="lbl">${tr('homePage')}</span>`;
 homeBtn.title = tr('homePageTip');
@@ -858,6 +871,7 @@ if (fromUnit) {
     document.body.append(a);
   }).catch(() => {});
 }
+// Calculators page (ramp, stair, roof drainage, beam), see js/calculators.js
 const calcBtn = document.getElementById('calc-btn');
 calcBtn.innerHTML = `${icon('calc')}<span class="lbl">${tr('calculators')}</span>`;
 calcBtn.title = tr('calculatorsTip');
@@ -892,7 +906,6 @@ colourBtn.onclick = () => { colourMode = !colourMode; save('colourMode', colourM
 const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
 
-// Section cut: on/off, direction of the cut, position slider, flip.
 // Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
 const doodle = initDoodle({
   glCanvas: renderer.domElement,
@@ -901,6 +914,7 @@ const doodle = initDoodle({
 });
 const doodleBtn = document.getElementById('doodle-toggle');
 doodleBtn.onclick = () => doodle.toggle();
+// Section cut: on/off, direction of the cut, position slider, flip.
 const sectionBtn = document.getElementById('section-toggle');
 const sectionBar = document.getElementById('section-bar');
 sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
@@ -1084,20 +1098,26 @@ function resize() {
   updateFrustum();
   scheduleLabels();
 }
-function updateFrustum() {
+let barsX = '';
+function updateFrustum(fa = freeArea()) {
   const w = innerWidth, h = innerHeight;
   // Ortho frustum in pixels, so camera.zoom = pixels per metre.
   camera.left = -w / 2; camera.right = w / 2;
   camera.top = h / 2; camera.bottom = -h / 2;
   // Centre the model in the free part of the screen (between the list and the
   // article). Uses the panel's live position, so it follows its slide animation.
-  const { L, R } = freeArea();
+  const { L, R } = fa;
   const shift = w / 2 - (L + R) / 2;
   // (Three.js divides the frustum width by zoom but not its centre, hence / zoom.)
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
   camera.updateProjectionMatrix();
-  // The view bar and legend sit centred under the model.
-  toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = `${(L + R) / 2}px`;
+  // The view bar and legend sit centred under the model (only touched when
+  // they move: writing styles every frame makes the browser redo the layout).
+  const x = `${(L + R) / 2}px`;
+  if (x !== barsX) {
+    barsX = x;
+    toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = x;
+  }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1147,9 +1167,9 @@ renderer.setAnimationLoop(() => {
   if (sliding()) invalidate();
   if (dirtyFrames <= 0 || coveredByArticle()) return;
   dirtyFrames--;
-  updateFrustum(); // keeps the model centred while the panel slides
-  renderer.render(scene, camera);
   const fa = freeArea();
+  updateFrustum(fa); // keeps the model centred while the panel slides
+  renderer.render(scene, camera);
   viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
   // The scale ladder sits under the cube.
   const lodX = Math.round((rtl ? fa.L + 96 + 32 : fa.R) - 16 - 48 - lod.offsetWidth / 2);

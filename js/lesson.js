@@ -97,7 +97,7 @@ function showPicker(problem = '') {
   };
   drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop.click(); } };
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('dragleave', e => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('drag'); });
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); open([...e.dataTransfer.files]); });
 }
 
@@ -221,6 +221,12 @@ async function openLesson(lesson, { preview = false } = {}) {
   }
 
   const panel = document.getElementById('panel-right');
+  // One address per attached file, made once (not again on every visit to its part).
+  const fileUrls = new Map();
+  const fileUrl = (item, type) => {
+    if (!fileUrls.has(item.id)) fileUrls.set(item.id, URL.createObjectURL(new Blob([item.blob], { type })));
+    return fileUrls.get(item.id);
+  };
   async function drawPanel() {
     panel.scrollTop = 0;
     if (!selected) {
@@ -265,7 +271,7 @@ async function openLesson(lesson, { preview = false } = {}) {
       el.innerHTML = `<div class="block-label">${icon('book')}${t('typeArticle')}</div>
         <div class="article-body"><h2>${esc(meta.title || item.slug)}</h2>${marked.parse(body)}</div>`;
       const art = el.querySelector('.article-body');
-      enhanceArticle(art);
+      await enhanceArticle(art);
       // Links to parts of our own models open in Explore, in a new tab.
       for (const a of art.querySelectorAll('a[href^="#/"]')) Object.assign(a, { href: 'explore.html' + a.getAttribute('href'), target: '_blank' });
       if (art.scrollHeight > 520) {
@@ -286,8 +292,7 @@ async function openLesson(lesson, { preview = false } = {}) {
       // Only pictures and PDFs open in the page; every other file is downloaded.
       const isImg = /^image\/(png|jpe?g|gif|webp)$/.test(item.mime);
       const isPdf = item.mime === 'application/pdf';
-      const blob = isImg || isPdf ? new Blob([item.blob], { type: item.mime }) : new Blob([item.blob], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
+      const url = fileUrl(item, isImg || isPdf ? item.mime : 'application/octet-stream');
       el.innerHTML = `${isImg ? `<img class="file-img" src="${url}" alt="${esc(item.name)}">` : ''}
         <a class="link-card" href="${url}" ${isPdf ? 'target="_blank" rel="noopener"' : `download="${esc(item.name)}"`}>${icon('file')}
         <span><strong>${esc(item.name)}</strong><span class="muted small">${isPdf ? t('openPdf') : t('downloadFile')}</span></span>${icon(isPdf ? 'arrow' : 'download', 'icon flip')}</a>`;

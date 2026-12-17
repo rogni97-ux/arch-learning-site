@@ -241,7 +241,7 @@ async function openEditor(lesson) {
         <a class="btn btn-small" href="studio.html">${t('myLessons')}</a>
       </div></div>`;
     box.querySelector('#drop-lesson').onclick = async () => { await deleteLesson(lesson.id); location.href = 'studio.html'; };
-    return { leave() {} };
+    return { leave() { view.dispose(); } };
   }
   document.getElementById('model-loading').remove();
   const info = Object.fromEntries(layers.map(l => [l.key, l]));
@@ -252,12 +252,13 @@ async function openEditor(lesson) {
   const itemsOf = key => lesson.layers[key]?.items ?? [];
 
   // ----- Saving: a moment after the last change -----
-  let saveTimer;
+  let saveTimer = null;
   const savedEl = document.getElementById('saved');
   function save(now = false) {
     savedEl.textContent = t('saving');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
+      saveTimer = null;
       try {
         lesson.thumb = view.snapshotSmall?.() ?? lesson.thumb;
         await saveLesson(lesson);
@@ -505,10 +506,10 @@ async function openEditor(lesson) {
       const b = panel.querySelector('#do-export'); b.disabled = true;
       download(await exportLesson(lesson), fileName(lesson)); b.disabled = false;
     };
-    const copy = async (text, btn) => {
+    const copy = async text => {
       try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { prompt('', text); }
     };
-    panel.querySelector('#copy-page').onclick = e => copy(studentPage, e.currentTarget);
+    panel.querySelector('#copy-page').onclick = () => copy(studentPage);
     const srcIn = panel.querySelector('#src-url'), srcLink = panel.querySelector('#src-link'), srcCopy = panel.querySelector('#copy-src');
     srcIn.oninput = () => {
       const ok = /^https:\/\/\S+$/.test(srcIn.value.trim());
@@ -532,7 +533,14 @@ async function openEditor(lesson) {
   }
 
   refresh(); drawPanel();
-  return { leave() { clearTimeout(saveTimer); saveLesson(lesson).catch(() => {}); } };
+  return {
+    leave() {
+      // Save a change that was still waiting; a lesson that was only looked at
+      // keeps its "updated" date (and its place in My lessons).
+      if (saveTimer) { clearTimeout(saveTimer); saveLesson(lesson).catch(() => {}); }
+      view.dispose();
+    },
+  };
 }
 
 // Articles of this site whose topic matches a layer's name ("Stairs" -> Stairs).

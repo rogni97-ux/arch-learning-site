@@ -31,13 +31,20 @@ export const EXT = '.balesson';
 const DB_NAME = 'building-anatomy';
 const STORE = 'lessons';
 
+// The database is opened once per page and then reused.
+let dbPromise = null;
 function openDB() {
-  return new Promise((resolve, reject) => {
+  dbPromise ??= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => { db.close(); dbPromise = null; }; // another tab upgrades it
+      resolve(db);
+    };
+    req.onerror = () => { dbPromise = null; reject(req.error); };
   });
+  return dbPromise;
 }
 
 async function tx(mode, fn) {

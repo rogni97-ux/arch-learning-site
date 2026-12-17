@@ -134,10 +134,8 @@ export function createSection(renderer, scene) {
   }
 
   return {
-    plane,
     get on() { return on; },
     get axis() { return axis; },
-    get t() { return t; },
     // Called when another model is shown.
     setModel(m) {
       if (model) { setClipping(false); showStencils(model, false); }
@@ -164,13 +162,18 @@ export function createSection(renderer, scene) {
     setPosition(v) { t = v; placePlane(); },
     flip() { flipped = !flipped; placePlane(); },
     // Ghosted parts should not be filled or outlined: call after repainting.
+    // paint() calls this on every hover, so the outline (which walks every
+    // triangle) is only rebuilt when the set of shown parts really changed.
     setVisibleParts(isVisible) {
       if (!on || !model) return;
+      let changed = false;
       for (const [key, p] of Object.entries(model.parts)) {
         const show = isVisible(key);
-        p.meshes.forEach(m => m.userData.stencil?.forEach(s => (s.visible = show)));
+        p.meshes.forEach(m => m.userData.stencil?.forEach(s => {
+          if (s.visible !== show) { s.visible = show; changed = true; }
+        }));
       }
-      scheduleOutline();
+      if (changed) scheduleOutline();
     },
     // Is a point on the side of the model that is still shown?
     keeps(point) { return !on || plane.distanceToPoint(point) >= 0; },

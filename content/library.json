@@ -3,6 +3,9 @@
   "articles": [
     { "slug": "stairs",             "title": "Stairs",             "title_he": "מדרגות",          "topic": "Circulation", "match": ["stair", "step", "landing", "מדרג"] },
     { "slug": "ramps",              "title": "Ramps",              "title_he": "רמפות",           "topic": "Circulation", "match": ["ramp", "רמפ"] },
+    { "slug": "lifts",              "title": "Lifts",              "title_he": "מעליות",          "topic": "Circulation", "match": ["lift", "elevator", "מעלית"] },
+    { "slug": "escape-routes",      "title": "Escape routes and corridors", "title_he": "דרכי מילוט ופרוזדורים", "topic": "Circulation", "match": ["escape", "exit", "corridor", "מילוט", "פרוזדור", "מסדרון"] },
+    { "slug": "fire-safety-core",   "title": "Fire safety and the core", "title_he": "בטיחות אש והגרעין", "topic": "Circulation", "match": ["fire", "sprinkler", "שריפ", "כיבוי"] },
     { "slug": "balconies",          "title": "Balconies",          "title_he": "מרפסות",          "topic": "Circulation", "match": ["balcon", "terrace", "מרפס"] },
     { "slug": "floor-slabs",        "title": "Floor slabs",        "title_he": "תקרות",           "topic": "Structure",   "match": ["slab", "floor", "תקר", "רצפ"] },
     { "slug": "load-bearing-walls", "title": "Load-bearing walls", "title_he": "קירות נושאים",    "topic": "Structure",   "match": ["construction", "bearing", "shear", "core", "concrete wall", "קיר נושא"] },

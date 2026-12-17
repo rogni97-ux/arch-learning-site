@@ -3,7 +3,6 @@
 // =============================================================
 import { marked } from 'marked';
 import { t, lang } from './i18n.js';
-import { mountCalculators } from './calculators.js';
 
 const panel = document.getElementById('panel');
 const box = document.getElementById('article');
@@ -59,7 +58,7 @@ export async function showArticle({ file, title = '', crumb = '', chips = '', fa
 }
 
 // After an article's HTML is in place: fix image paths, wrap captioned images
-// in figures and start the calculators. Also used by the course pages.
+// in figures and start the calculators. Also used by the course and lesson pages.
 export function enhanceArticle(box) {
   // Image paths in Markdown are written relative to the article file
   // (e.g. ../images/stair.svg); fix them up for the page.
@@ -80,8 +79,11 @@ export function enhanceArticle(box) {
     if (p.tagName === 'P' && p.childNodes.length === 1) p.replaceWith(fig);
   });
 
-  // Interactive tools written in the article as <div data-calc="ramp"></div>
-  mountCalculators(box);
+  // Interactive tools written in the article as <div data-calc="ramp"></div>.
+  // Their code is only downloaded for the few articles that have one.
+  // Returns a promise that settles once they are in place.
+  if (!box.querySelector('[data-calc]')) return Promise.resolve();
+  return import('./calculators.js').then(m => m.mountCalculators(box));
 }
 
 // Read an article in the current language: content/articles/he/<file>.md for

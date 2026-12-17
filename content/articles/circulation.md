@@ -9,3 +9,10 @@ status: draft
 - [Stairs](#/Circulation/Stairs)
 - [Floor slabs](#/Circulation/Floors)
 - [Balconies](#/Circulation/Balcony)
+- [Lifts](#/article/lifts)
+- [Ramps](#/article/ramps)
+
+## Escape and life safety
+
+- [Fire safety and the core](#/article/fire-safety-core)
+- [Escape routes and corridors](#/article/escape-routes)
