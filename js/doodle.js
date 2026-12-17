@@ -87,8 +87,10 @@ export function initDoodle({ glCanvas, render, onChange }) {
     if (!current) return;
     // Fast pens and fingers send several points per frame; keep them all.
     for (const ev of e.getCoalescedEvents?.() ?? [e]) current.push([ev.clientX, ev.clientY]);
-    redraw();
+    // Redraw once per frame, not once per pen event.
+    if (!redrawQueued) { redrawQueued = true; requestAnimationFrame(() => { redrawQueued = false; redraw(); }); }
   });
+  let redrawQueued = false;
   const end = () => { current = null; };
   layer.addEventListener('pointerup', end);
   layer.addEventListener('pointercancel', end);

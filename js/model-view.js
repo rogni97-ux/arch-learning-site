@@ -18,15 +18,49 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // Exporters often compress models: Draco or Meshopt for the geometry
 // (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
-// The decoders are stored with the site in js/vendor/addons/libs/.
+// The decoders are stored with the site in js/vendor/addons/libs/, and are
+// only downloaded when a model actually uses them (see decodersFor below).
 const VENDOR = new URL('./vendor/addons/libs/', import.meta.url).href;
-const draco = new DRACOLoader().setDecoderPath(VENDOR + 'draco/gltf/');
+let draco = null, ktx2 = null, meshopt = null;
+
+// Which glTF extensions does the file use? A .glb starts with a JSON
+// chunk that lists them; a .gltf file is that JSON on its own.
+function extensionsUsed(buffer) {
+  try {
+    const head = new DataView(buffer, 0, Math.min(buffer.byteLength, 20));
+    let json;
+    if (head.byteLength >= 20 && head.getUint32(0, true) === 0x46546c67) { // "glTF"
+      json = new TextDecoder().decode(new Uint8Array(buffer, 20, head.getUint32(12, true)));
+    } else json = new TextDecoder().decode(buffer);
+    return JSON.parse(json).extensionsUsed ?? [];
+  } catch { return []; } // not readable here: let the loader report the problem
+}
+
+// Set up only the decoders this model needs.
+async function decodersFor(loader, buffer, renderer) {
+  const used = extensionsUsed(buffer);
+  if (used.includes('KHR_draco_mesh_compression')) {
+    if (!draco) {
+      const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+      draco = new DRACOLoader().setDecoderPath(VENDOR + 'draco/gltf/');
+    }
+    loader.setDRACOLoader(draco);
+  }
+  if (used.some(e => e === 'EXT_meshopt_compression' || e === 'KHR_meshopt_compression')) {
+    meshopt ??= (await import('three/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder;
+    loader.setMeshoptDecoder(meshopt);
+  }
+  if (used.includes('KHR_texture_basisu')) {
+    if (!ktx2) {
+      const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
+      ktx2 = new KTX2Loader().setTranscoderPath(VENDOR + 'basis/').detectSupport(renderer);
+    }
+    loader.setKTX2Loader(ktx2);
+  }
+}
 
 // Turn the loader's technical message into something a lecturer can act on.
 // The text keys are in js/i18n-studio.js.
@@ -58,7 +92,8 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.background);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1e5, 1e5);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  // (No preserveDrawingBuffer: snapshot() draws a frame and reads it at once.)
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
@@ -91,7 +126,8 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     camera.updateProjectionMatrix();
     invalidate();
   }
-  new ResizeObserver(resize).observe(container);
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(container);
 
   // Move the camera so a box fills the view (iso direction, smooth unless instant).
   function frameBox(box, instant = false) {
@@ -119,19 +155,17 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     }
     controls.update();
     if (dirty > 0) { renderer.render(scene, camera); dirty--; }
-    requestAnimationFrame(step);
+    frameId = requestAnimationFrame(step);
   }
-  requestAnimationFrame(step);
+  let frameId = requestAnimationFrame(step);
 
   // ---------- Loading and finding the layers ----------
   async function load(buffer) {
-    const loader = new GLTFLoader()
-      .setDRACOLoader(draco)
-      .setMeshoptDecoder(MeshoptDecoder)
-      .setKTX2Loader(new KTX2Loader().setTranscoderPath(VENDOR + 'basis/').detectSupport(renderer));
+    const loader = new GLTFLoader();
+    await decodersFor(loader, buffer, renderer);
     const gltf = await loader.parseAsync(buffer, '');
     if (!gltf.scene) throw new Error('Unsupported asset: no scene');
-    if (root) { scene.remove(root); root.traverse(o => o.geometry?.dispose()); }
+    if (root) { scene.remove(root); disposeTree(root); }
     root = gltf.scene;
     root.updateMatrixWorld(true);
     // Models from CAD are often Z-up and in millimetres; three.js is Y-up.
@@ -264,13 +298,30 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     down = null;
     onPick(pickAt(e));
   });
+  // Hover: at most one ray test per frame, however fast the mouse moves.
+  let lastMove = null, hoverQueued = false;
   el.addEventListener('pointermove', e => {
     if (e.buttons || e.pointerType === 'touch') return;
-    const k = pickAt(e);
-    if (k !== hovered) { hovered = k; paint(); onHover(k, e); }
-    else if (k) onHover(k, e);
+    lastMove = e;
+    if (hoverQueued) return;
+    hoverQueued = true;
+    requestAnimationFrame(() => {
+      hoverQueued = false;
+      if (!lastMove) return;
+      const ev = lastMove, k = pickAt(ev);
+      if (k !== hovered) { hovered = k; paint(); onHover(k, ev); }
+      else if (k) onHover(k, ev);
+    });
   });
-  el.addEventListener('pointerleave', () => { if (hovered) { hovered = null; paint(); onHover(null); } });
+  el.addEventListener('pointerleave', () => { lastMove = null; if (hovered) { hovered = null; paint(); onHover(null); } });
+
+  // Free the GPU memory of a model (its merged surfaces, outlines and materials).
+  function disposeTree(obj) {
+    obj.traverse(o => {
+      o.geometry?.dispose();
+      [o.material].flat().forEach(m => m?.dispose());
+    });
+  }
 
   return {
     load,
@@ -285,6 +336,16 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       frameBox(all);
     },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.8); },
-    resize,
+    // Stop drawing and give the 3D context back (when leaving the page view).
+    dispose() {
+      cancelAnimationFrame(frameId);
+      resizeObserver.disconnect();
+      controls.dispose();
+      if (root) disposeTree(root);
+      root = null; parts = {};
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
   };
 }

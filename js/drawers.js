@@ -28,7 +28,7 @@ const articleWidth = () => panel.offsetWidth;
 const isMenuOpen = () => body.classList.contains('menu-open');
 const isArticleOpen = () => body.classList.contains('panel-open') && !body.classList.contains('art-tucked');
 // Only one drawer is open at a time: opening one tucks the other away.
-export const setMenu = open => {
+const setMenu = open => {
   body.classList.toggle('menu-open', open);
   if (open) body.classList.add('art-tucked');
 };
