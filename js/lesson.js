@@ -160,7 +160,12 @@ async function openLesson(lesson, { preview = false } = {}) {
   });
   let layers;
   try { layers = await view.load(await lesson.model.blob.arrayBuffer()); }
-  catch (err) { document.getElementById('model-loading').textContent = t('modelError') + (err?.message || err); return; }
+  catch (err) {
+    console.error(err);
+    document.getElementById('model-loading').innerHTML = `<div class="model-error"><strong>${t('modelError')}</strong>
+      <p>${t('errStudent')}</p><p class="small muted" dir="ltr">${esc(err?.message || err)}</p></div>`;
+    return;
+  }
   document.getElementById('model-loading').remove();
 
   const info = Object.fromEntries(layers.map(l => [l.key, l]));

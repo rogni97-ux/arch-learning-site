@@ -213,7 +213,7 @@ async function openEditor(lesson) {
     <a class="btn btn-small" href="lesson.html?id=${encodeURIComponent(lesson.id)}" target="_blank" rel="noopener">${icon('play')}${t('previewStudent')}</a>
     <button class="btn btn-small btn-primary" id="export" type="button">${icon('share')}${t('shareLesson')}</button>`;
 
-  const { createModelView } = await import('./model-view.js');
+  const { createModelView, modelErrorKey } = await import('./model-view.js');
   const tip = document.getElementById('hover-tip');
   const view = createModelView(document.getElementById('viewer3d'), {
     onPick: key => select(key),
@@ -230,7 +230,17 @@ async function openEditor(lesson) {
   try {
     layers = await view.load(await lesson.model.blob.arrayBuffer());
   } catch (err) {
-    document.getElementById('model-loading').textContent = t('modelError') + (err?.message || err);
+    console.error(err);
+    const box = document.getElementById('model-loading');
+    box.innerHTML = `<div class="model-error">
+      <strong>${t('modelError')}</strong>
+      <p>${t(modelErrorKey(err))}</p>
+      <p class="small muted" dir="ltr">${esc(err?.message || err)}</p>
+      <div class="me-actions">
+        <button class="btn btn-primary btn-small" type="button" id="drop-lesson">${icon('trash')}${t('removeTryAnother')}</button>
+        <a class="btn btn-small" href="studio.html">${t('myLessons')}</a>
+      </div></div>`;
+    box.querySelector('#drop-lesson').onclick = async () => { await deleteLesson(lesson.id); location.href = 'studio.html'; };
     return { leave() {} };
   }
   document.getElementById('model-loading').remove();
