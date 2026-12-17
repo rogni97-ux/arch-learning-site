@@ -126,6 +126,7 @@ async function loadModel(id) {
   });
   loadingEl.style.display = 'none';
   const root = gltf.scene;
+  const assoc = gltf.parser.associations; // three.js object -> glTF node / mesh it came from
   const parts = {};   // "Envelope/Windows" -> { meshes: [], lines: [], box }
 
   // Sort every surface into its layer. Outline lines exported with the
@@ -156,13 +157,17 @@ async function loadModel(id) {
     const layerBox = new THREE.Box3();
     list.forEach(m => layerBox.expandByObject(m));
     const layerSize = layerBox.getSize(new THREE.Vector3()).length();
-    // Which element is each surface part of? Its parent group (a window =
-    // frame + glass + sill), unless that group is nearly the whole layer.
+    // Which element is each surface part of? Rhino exports every face of a
+    // solid (a wall, a slab, a stone panel) as its own surface, all inside
+    // one object of the file: that object is the element, however big it is.
+    // A loose group of objects (a window = frame + glass + sill) is one
+    // element too, unless that group is nearly the whole layer.
+    const objectOf = m => (m.parent && assoc.get(m.parent)?.meshes !== undefined ? m.parent : m);
     const elementOf = m => {
-      const parent = m.parent;
-      if (!parent || parent.name || parent === root) return m;
+      const obj = objectOf(m), parent = obj.parent;
+      if (!parent || parent.name || parent === root) return obj;
       parent.userData.size ??= new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3()).length();
-      return parent.userData.size > layerSize * 0.4 ? m : parent;
+      return parent.userData.size > layerSize * 0.4 ? obj : parent;
     };
     const byElement = new Map();
     for (const m of list) {
