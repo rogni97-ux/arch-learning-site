@@ -1,7 +1,7 @@
 ---
 title: Stairs
 category: Circulation
-tags: Israeli Planning & Building Regulations, SI 5281, Fire safety
+tags: Israeli Planning & Building Regulations, SI 5281, Fire safety, Course L01, Course L08
 status: draft
 ---
 **Stairs** are the vertical circulation that connects the floors of a building. In a multi-storey residential building like this one, the stair core is also the main **escape route** in a fire, so its size, position and enclosure are controlled by regulations, not only by design preference.
@@ -37,7 +37,17 @@ Enter the floor-to-floor height and the step sizes you want. The calculator find
 
 In Israel the main dimensional rules for stairs come from the **Planning and Building Regulations** (תקנות התכנון והבנייה — בקשה להיתר, תנאיו ואגרות). They set limits such as maximum riser height, minimum going, minimum stair width, handrail height and the number of steps allowed in one flight. *[Draft: exact values to be checked against the current regulations before publishing.]*
 
-Fire-safety rules also apply: in taller residential buildings the stairwell must be enclosed with fire-rated walls and doors so that smoke does not enter it, and buildings above a certain height need more than one escape stair.
+### Escape stairs
+
+In a **high building** (over 13 m) the stair must be a **protected staircase**, and a **multi-storey building** (over 29 m) needs two. Full rules, including how many staircases a building needs, are in [Fire safety and the core](#/article/fire-safety-core).
+
+| Rule | Value | Source | Checked |
+|---|---|---|---|
+| Clear width, protected staircase | ≥ 1.10 m | §7.00.08(d) | Yes |
+| External escape stair: width / riser / going | ≥ 0.90 m / ≤ 0.20 m / ≥ 0.20 m | §7.00.08(e) | Yes |
+| Guard height, external escape stair | ≥ 1.30 m | §7.00.08(e) | Yes |
+| Combustible materials in a protected staircase | None, except the handrail | §7.00.08(f) | Yes |
+| Riser, going, flight length, handrail height (ordinary stairs) | To be added | 2nd Schedule, Part 3 | Not yet |
 
 ## In this model
 
@@ -45,6 +55,8 @@ Click **Stairs** in the list to isolate the stair layer. For a close-up of the s
 
 ## See also
 
+- [Fire safety and the core](#/article/fire-safety-core)
+- [Escape routes and corridors](#/article/escape-routes)
 - [Floor slabs](#/Circulation/Floors)
 - [Load-bearing walls](#/Construction/Walls)
 - [Circulation (overview)](#/Circulation)
