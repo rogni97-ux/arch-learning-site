@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createInk, inkIds, outlineOnly, addHatch, setHatch } from './ink.js';
+import { createInk, inkIds, outlineOnly } from './ink.js';
 
 // Exporters often compress models: Draco or Meshopt for the geometry
 // (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
@@ -81,8 +81,8 @@ const COLORS = {
   edges: 0x111111,     // thin black lines on sharp edges
 };
 // Hatching (thin diagonal lines) instead of colour: gap between lines in pixels.
-const HATCH = { hover: 10 };
-const SELECTED = 0x4169e1; // royal blue: the selected layer
+const SELECTED = 0x10069f; // deep blue, rgb(16, 6, 159): the selected layer
+const HOVER = 0x9d98d9;    // light blue: the layer under the mouse
 const GHOST = 0.1;        // how visible the rest stays when a layer is selected
 const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
 const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
@@ -117,6 +117,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   let hidden = new Set(), marked = new Set();
   let viewSize = 10;      // how much of the model fits on screen (world units)
   let anim = null;
+  let modelSize = 0;      // diagonal of the loaded model
 
   function resize() {
     const w = container.clientWidth || 1, h = container.clientHeight || 1;
@@ -124,6 +125,12 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     const a = w / h;
     camera.left = -viewSize * a / 2; camera.right = viewSize * a / 2;
     camera.top = viewSize / 2; camera.bottom = -viewSize / 2;
+    // Near and far planes just around the model, so the depth picture the
+    // outlines are found in (js/ink.js) is sharp: no black spots.
+    if (modelSize) {
+      const d = camera.position.distanceTo(controls.target);
+      camera.near = d - modelSize * 1.5; camera.far = d + modelSize * 1.5;
+    }
     camera.updateProjectionMatrix();
     invalidate();
   }
@@ -200,6 +207,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       drop.push(o);
     });
     const modelBox = new THREE.Box3().setFromObject(root);
+    modelSize = modelBox.getSize(new THREE.Vector3()).length();
     drop.forEach(o => o.removeFromParent());
 
     // Paths, without the wrapper groups every layer shares ("01_MODEL/01_Building").
@@ -270,7 +278,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     geo.setAttribute('inkId', new THREE.Float32BufferAttribute(ids, 1));
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
-    const surf = addHatch(new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
+    const surf = (new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
       roughness: 1, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     const mesh = new THREE.Mesh(geo, surf);
@@ -291,8 +299,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       p.mesh.visible = p.lines.visible = !isHidden;
       const ghost = selected && key !== selected;
       const m = p.mesh.material;
-      m.color.setHex(key === selected ? SELECTED : p.mesh.userData.isGlass ? COLORS.glass : COLORS.model);
-      setHatch(m, key !== selected && key === hovered ? HATCH.hover : 0, renderer.getPixelRatio());
+      m.color.setHex(key === selected ? SELECTED : key === hovered ? HOVER : p.mesh.userData.isGlass ? COLORS.glass : COLORS.model);
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
       p.lines.material.color.setHex(COLORS.edges);

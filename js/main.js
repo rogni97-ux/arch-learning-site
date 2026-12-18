@@ -30,10 +30,11 @@ const COLORS = {
   model:      0xffffff,  // surfaces
   glass:      0xffffff,  // windows
   edges:      0x111111,  // thin lines on every sharp edge
-  selected:   0x4169e1,  // royal blue: the one colour, for what is selected
+  selected:   0x10069f,  // deep blue, rgb(16, 6, 159): the one colour, for what is selected
+  hover:      0x9d98d9,  // light blue: the part under the mouse
+  faded:      0xb4b4b4,  // lines while the section cut is on, so the cut stands out
 };
 const HATCH = {          // gap between hatch lines, in screen pixels (0 = plain white)
-  hover:    10,          // the part under the mouse
   groups:   [4, 8, 0, 12, 6, 16, 3, 10], // "Colour by group": each group its own hatch
 };
 const INK_WIDTH = 4.5;   // CSS pixels: the thick outline where the model meets the background
@@ -528,13 +529,13 @@ function paint() {
     for (const m of [...p.meshes, ...p.lines]) {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
-        if (!m.isLine) { // (lines stay black)
+        if (m.isLine) mat.color.setHex(section.on ? COLORS.faded : m.userData.baseColor);
+        else {
           // Selected parts are solid royal blue. One object clicked: only that
           // object (the whole polysurface) turns blue, the rest of its layer stays white.
           const blue = strong && (!focusEl || i === 1);
-          mat.color.setHex(blue ? COLORS.selected : m.userData.baseColor);
-          const base = colourMode ? partHatch(key) : 0;
-          setHatch(mat, strong ? 0 : isHover ? HATCH.hover : base, renderer.getPixelRatio());
+          mat.color.setHex(blue ? COLORS.selected : isHover ? COLORS.hover : m.userData.baseColor);
+          setHatch(mat, strong || isHover || !colourMode ? 0 : partHatch(key), renderer.getPixelRatio());
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;
@@ -550,6 +551,8 @@ function paint() {
     a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
   // The section cut fills and outlines only the parts that are not ghosted.
   section.setVisibleParts(k => !visible || visible.has(k));
+  ink.color = section.on ? COLORS.faded : COLORS.edges; // with a cut, only the cut stays black
+  markLabels();
   refreshLabels();
 }
 
@@ -1098,8 +1101,15 @@ function placeLabels() {
   // Measure every name once now, not every frame (reading sizes while moving
   // things forces the browser to redo the page layout, which is slow).
   for (const a of anchors) a.w = a.el.offsetWidth || 80;
+  markLabels();
   moveLabels();
   invalidate();
+}
+
+// Names of hovered and selected parts turn blue, with their leaders and dots.
+function markLabels() {
+  const sel = selectedKeys();
+  for (const a of anchors) for (const e of [a.el, a.line, a.dot]) e?.classList.toggle('hot', a.key === hovered || !!sel?.has(a.key));
 }
 
 // Every frame: dots on the model, names in a column beside it, leaders between.
@@ -1215,6 +1225,12 @@ function resize() {
 let barsX = '';
 function updateFrustum(fa = freeArea()) {
   const w = innerWidth, h = innerHeight;
+  // Near and far planes just around the model: the depth picture the
+  // outlines are found in (js/ink.js) is then sharp enough everywhere.
+  if (cur) {
+    const d = camera.position.distanceTo(controls.target), r = cur.box.getSize(new THREE.Vector3()).length();
+    camera.near = Math.max(0.01, d - r * 1.2); camera.far = d + r * 1.2;
+  }
   // Ortho frustum in pixels, so camera.zoom = pixels per metre.
   camera.left = -w / 2; camera.right = w / 2;
   camera.top = h / 2; camera.bottom = -h / 2;

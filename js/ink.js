@@ -54,7 +54,7 @@ export const hatchCss = gap => gap ? `repeating-linear-gradient(-45deg, #111 0 1
 export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x111111 } = {}) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
-    depthTexture: new THREE.DepthTexture(1, 1),
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), // 24-bit depth everywhere (16-bit gave black spots)
   });
 
   // Pass 1: object numbers as colours (24 bits: up to 16 million objects).
@@ -85,7 +85,7 @@ export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x1
   });
 
   // Pass 2: find the outlines and paint them over the picture on screen.
-  const RINGS = 5;
+  const RINGS = 3; // fewer rings = less work per pixel
   const inkMaterial = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
     uniforms: {
@@ -127,11 +127,19 @@ export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x1
             vec2 dir = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(0.0, 1.0) : k == 2 ? vec2(0.7071, 0.7071) : vec2(0.7071, -0.7071);
             vec2 o = dir * r * texel;
             float ia = idAt(vUv + o), ib = idAt(vUv - o);
-            bool edge = outer ? (ia == 0.0) != (id == 0.0) || (ib == 0.0) != (id == 0.0)
-                              : differ(ia, id) || differ(ib, id);
+            bool edge;
+            if (outer) edge = (ia == 0.0) != (id == 0.0) || (ib == 0.0) != (id == 0.0);
+            else {
+              // Two objects only get a line between them where one stands in
+              // front of the other. Faces of two objects lying in one plane
+              // (touching) would flicker between the two and make black spots.
+              float da = depthAt(vUv + o), db = depthAt(vUv - o);
+              edge = (differ(ia, id) && (ia == 0.0 || abs(da - d) > depthStep * 0.25))
+                  || (differ(ib, id) && (ib == 0.0 || abs(db - d) > depthStep * 0.25));
+              if (!edge && id > 0.0) edge = abs(da + db - 2.0 * d) > depthStep;
+            }
             // Same object: a jump in depth (one part in front of another).
             // Comparing both sides with the middle ignores smooth slopes.
-            if (!edge && !outer && id > 0.0) edge = abs(depthAt(vUv + o) + depthAt(vUv - o) - 2.0 * d) > depthStep;
             if (edge) a = max(a, weight);
           }
         }
@@ -150,6 +158,7 @@ export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x1
 
   const api = {
     width, innerWidth,
+    color,            // can be changed, e.g. grey while the section cut is on
     enabled: true,
     // objects: the meshes to outline (everything else drawn is left alone).
     draw(scene, camera, objects) {
@@ -189,7 +198,8 @@ export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x1
       u.inner.value = Math.min(1, api.innerWidth / api.width);
       // A depth jump counts when it is several pixels deep.
       const pxWorld = camera.isOrthographicCamera ? (camera.top - camera.bottom) / camera.zoom / size.y : 0.01;
-      u.depthStep.value = (pxWorld * u.radius.value * u.inner.value * 6) / Math.max(1e-6, camera.far - camera.near);
+      u.depthStep.value = Math.max(2e-5, (pxWorld * u.radius.value * u.inner.value * 6) / Math.max(1e-6, camera.far - camera.near));
+      u.ink.value.setHex(api.color);
       renderer.autoClear = false;
       renderer.render(quadScene, quadCam);
       renderer.autoClear = autoClear;
