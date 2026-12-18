@@ -30,15 +30,14 @@ const COLORS = {
   model:      0xffffff,  // surfaces
   glass:      0xffffff,  // windows
   edges:      0x111111,  // thin lines on every sharp edge
+  selected:   0x4169e1,  // royal blue: the one colour, for what is selected
 };
 const HATCH = {          // gap between hatch lines, in screen pixels (0 = plain white)
   hover:    10,          // the part under the mouse
-  selected: 7,           // a selected part or group
-  element:  4,           // the one object you clicked (the whole polysurface); the rest of its layer stays white
   groups:   [4, 8, 0, 12, 6, 16, 3, 10], // "Colour by group": each group its own hatch
 };
 const INK_WIDTH = 4.5;   // CSS pixels: the thick outline where the model meets the background
-const INK_INNER = 2.2;   // CSS pixels: the outline between two objects
+const INK_INNER = 1;     // CSS pixels: the outline between two objects
 const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
@@ -530,10 +529,12 @@ function paint() {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
         if (!m.isLine) { // (lines stay black)
-          // One object clicked: only that object is hatched, the rest of its layer stays white.
-          const selGap = focusEl ? (i === 1 ? HATCH.element : 0) : HATCH.selected;
+          // Selected parts are solid royal blue. One object clicked: only that
+          // object (the whole polysurface) turns blue, the rest of its layer stays white.
+          const blue = strong && (!focusEl || i === 1);
+          mat.color.setHex(blue ? COLORS.selected : m.userData.baseColor);
           const base = colourMode ? partHatch(key) : 0;
-          setHatch(mat, strong ? selGap : isHover ? HATCH.hover : base, renderer.getPixelRatio());
+          setHatch(mat, strong ? 0 : isHover ? HATCH.hover : base, renderer.getPixelRatio());
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;

@@ -81,7 +81,8 @@ const COLORS = {
   edges: 0x111111,     // thin black lines on sharp edges
 };
 // Hatching (thin diagonal lines) instead of colour: gap between lines in pixels.
-const HATCH = { hover: 10, selected: 6 };
+const HATCH = { hover: 10 };
+const SELECTED = 0x4169e1; // royal blue: the selected layer
 const GHOST = 0.1;        // how visible the rest stays when a layer is selected
 const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
 const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
@@ -99,7 +100,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); // even light: plain white faces, like paper
-  const ink = createInk(renderer); // thick outline around every object
+  const ink = createInk(renderer, { innerWidth: 1 }); // thick outline around the model, 1 px between objects
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -290,7 +291,8 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       p.mesh.visible = p.lines.visible = !isHidden;
       const ghost = selected && key !== selected;
       const m = p.mesh.material;
-      setHatch(m, key === selected ? HATCH.selected : key === hovered ? HATCH.hover : 0, renderer.getPixelRatio());
+      m.color.setHex(key === selected ? SELECTED : p.mesh.userData.isGlass ? COLORS.glass : COLORS.model);
+      setHatch(m, key !== selected && key === hovered ? HATCH.hover : 0, renderer.getPixelRatio());
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
       p.lines.material.color.setHex(COLORS.edges);
