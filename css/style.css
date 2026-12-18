@@ -278,9 +278,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 #section-bar button.on, #doodle-bar button.on { background: var(--tint-strong); color: var(--accent); }
 #section-bar .icon, #doodle-bar .icon { width: 16px; height: 16px; }
 #cut-pos { width: 160px; accent-color: var(--accent); }
-/* Draw mode (js/doodle.js): the drawing layer dims the model under it */
+/* Draw mode (js/doodle.js): a clear drawing layer over the model */
 #doodle { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 3; touch-action: none; cursor: crosshair;
-  background: rgba(255, 255, 255, var(--dim, .45)); }
+  background: transparent; }
 #doodle[hidden] { display: none; }
 #doodle-bar button:disabled { opacity: .4; cursor: default; background: none; }
 .doodling #labels { display: none; }

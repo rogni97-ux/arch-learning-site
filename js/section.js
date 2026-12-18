@@ -29,6 +29,7 @@ export function createSection(renderer, scene) {
     stencilFail: THREE.DecrementWrapStencilOp, stencilZFail: THREE.DecrementWrapStencilOp, stencilZPass: THREE.DecrementWrapStencilOp });
 
   // The black fill: a big plane drawn only where the counter is not zero.
+  let fill = true;   // false: the cut is only outlined, not filled
   const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
     color: FILL, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0,
     stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp,
@@ -136,6 +137,9 @@ export function createSection(renderer, scene) {
   return {
     get on() { return on; },
     get axis() { return axis; },
+    get fill() { return fill; },
+    // Fill the cut surfaces (poché) or leave them open, showing only the cut outline.
+    setFill(v) { fill = v; cap.visible = on && v; },
     // Called when another model is shown.
     setModel(m) {
       if (model) { setClipping(false); showStencils(model, false); }
@@ -145,7 +149,8 @@ export function createSection(renderer, scene) {
     },
     setOn(v) {
       on = v;
-      cap.visible = outline.visible = v;
+      cap.visible = v && fill;
+      outline.visible = v;
       setClipping(v);
       showStencils(model, v);
       if (v) placePlane();

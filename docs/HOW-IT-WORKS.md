@@ -236,9 +236,10 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
 
 ## 7. Changing the look
 
-- The site is black and white, like an architectural drawing. Model and
-  highlights: the `COLORS` and `HATCH` blocks at the top of `js/main.js`
-  (hatch = gap in pixels between the diagonal lines).
+- The site is black and white, like an architectural drawing; the one colour
+  is the deep blue of a selection. Model and highlights: the `COLORS` block at
+  the top of `js/main.js`. "Colour by system" uses the solid colours in
+  `PALETTE` just below it.
 - Thick outlines around every object: `js/ink.js`; their widths are `INK_WIDTH`
   (against the background) and `INK_INNER` (between objects) in `js/main.js`. Thin lines on sharp edges: `EDGE_ANGLE`.
 - Labels beside the model with leader lines: section 11 of `js/main.js`.

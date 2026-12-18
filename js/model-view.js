@@ -302,7 +302,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       m.color.setHex(key === selected ? SELECTED : key === hovered ? HOVER : p.mesh.userData.isGlass ? COLORS.glass : COLORS.model);
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
-      p.lines.material.color.setHex(COLORS.edges);
+      p.lines.material.color.setHex(key === selected ? 0xffffff : COLORS.edges); // white inner lines on blue
     }
     invalidate();
   }
