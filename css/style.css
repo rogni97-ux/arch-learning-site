@@ -231,6 +231,11 @@ a.cat-title:hover, .cat-title.active { color: var(--accent); }
   white-space: nowrap; cursor: pointer;
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
 .label:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Hovered or selected part: its name, leader and dot in the selection blue */
+:root { --select: #10069f; }
+.label.hot { color: var(--select); }
+#labels polyline.hot { stroke: var(--select); }
+#labels circle.hot { fill: var(--select); }
 
 /* ---------- Links in articles that point at the model ---------- */
 #article a.model-link { text-decoration: none; border-bottom: 1px dashed var(--accent); color: #111; }
@@ -477,3 +482,4 @@ h1, h2, h3, .door-title, .page-title, .rail-brand, #side-title { font-family: va
   .edge-handle { border: 1.5px solid #111; }
 }
 [lang=he] * { letter-spacing: 0 !important; } /* spaced-out letters do not suit Hebrew */
+#tooltip { background: var(--select); color: #fff; } /* hover name in the selection blue */

@@ -84,7 +84,7 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
 
 - **Hover:** every mouse move, the program shoots an invisible ray from the
   camera through the mouse into the scene ("raycasting") and asks which surface
-  it hits first. That part gets a light hatch (thin diagonal lines).
+  it hits first. That part turns light blue.
 - **Click:** the program changes the web address to e.g. `#/building/Envelope/Windows`.
 - **Sidebar layout:** on the far left is a narrow column of icons (models,
   "Browse by" lists, show/hide list, reset). Hovering it widens it to show the
@@ -98,12 +98,12 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
   `#/building/disciplines/Fire-safety` (a group). Older short links like
   `#/Envelope/Windows` and `#/Construction` still work.
 - **The address drives everything:** when the address changes, the program
-  colours that part royal blue, makes all others almost transparent ("ghost"),
+  colours that part deep blue, makes all others almost transparent ("ghost"),
   moves the camera to frame it, and loads the article.
 - **Zoom to element:** clicking a part in 3D zooms smoothly to the element
   you clicked (one window, one balcony). Choosing from the sidebar list shows
   the whole layer instead. Only the clicked object (the whole
-  polysurface) turns royal blue; the rest of its layer stays white (`HATCH` in `js/main.js`). Closing
+  polysurface) turns deep blue (rgb 16, 6, 159); the rest of its layer stays white (`HATCH` in `js/main.js`). Closing
   the article zooms back out. You can tune
   how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
