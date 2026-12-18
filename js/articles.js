@@ -90,10 +90,10 @@ export function enhanceArticle(box) {
 // Hebrew, falling back to the English file (with a note) if not translated yet.
 export async function loadArticle(file) {
   if (lang !== 'en') {
-    const res = await fetch(`content/articles/${lang}/${file}.md`);
+    const res = await fetch(`content/articles/${lang}/${file}.md`, { cache: 'no-cache' });
     if (res.ok) return { text: await res.text(), translated: true };
   }
-  const res = await fetch(`content/articles/${file}.md`);
+  const res = await fetch(`content/articles/${file}.md`, { cache: 'no-cache' });
   return { text: res.ok ? await res.text() : null, translated: lang === 'en' };
 }
 

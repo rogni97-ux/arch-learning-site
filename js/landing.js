@@ -16,7 +16,7 @@ langBtn.title = t('languageTip');
 langBtn.onclick = switchLanguage;
 
 // "2 open · 5 coming soon" and "11 models · 4 scales"
-const getJSON = url => fetch(url).then(r => r.json()).catch(() => null);
+const getJSON = url => fetch(url, { cache: 'no-cache' }).then(r => r.json()).catch(() => null);
 getJSON('content/courses.json').then(data => {
   if (!data) return;
   const all = Object.values(data.courses);

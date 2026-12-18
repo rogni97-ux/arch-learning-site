@@ -32,7 +32,7 @@ const fmtDate = ms => new Date(ms).toLocaleDateString(lang === 'he' ? 'he-IL' : 
 const fmtSize = b => b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
 const MODEL_TYPES = '.glb,.gltf';
 
-const LIBRARY = await fetch('content/library.json').then(r => r.json()).then(d => d.articles).catch(() => []);
+const LIBRARY = await fetch('content/library.json', { cache: 'no-cache' }).then(r => r.json()).then(d => d.articles).catch(() => []);
 
 let toastTimer;
 function toast(msg) {

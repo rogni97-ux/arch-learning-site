@@ -72,8 +72,12 @@ const section = createSection(renderer, scene);
 const loadingEl = document.getElementById('loading');
 // If anything goes wrong while starting, say so on screen instead of hanging.
 window.addEventListener('error', e => (loadingEl.textContent = tr('startError') + e.message));
+// GitHub Pages lets browsers keep files for 10 minutes. 'no-cache' makes them
+// check for a newer copy (cheap when nothing changed), so new models and
+// articles show up as soon as they are published.
+const FRESH = { cache: 'no-cache' };
 const [settings, TAX] = await Promise.all(
-  ['content/models.json', 'content/taxonomies.json'].map(u => fetch(u).then(r => r.json())));
+  ['content/models.json', 'content/taxonomies.json'].map(u => fetch(u, FRESH).then(r => r.json())));
 const MODELS = settings.models;
 // Scales, from far to close: City > Building > Floor > Detail. Each model
 // belongs to one ("level" in models.json); the zoom buttons step between them.
@@ -892,7 +896,7 @@ coursesBtn.onclick = () => (location.href = 'courses.html');
 const fromUnit = new URLSearchParams(location.search).get('from');
 if (fromUnit) {
   const [cid, uid] = fromUnit.split('/');
-  fetch('content/courses.json').then(r => r.json()).then(data => {
+  fetch('content/courses.json', FRESH).then(r => r.json()).then(data => {
     const u = data.courses?.[cid]?.units?.find(x => x.id === uid);
     if (!u) return;
     const a = document.createElement('a');

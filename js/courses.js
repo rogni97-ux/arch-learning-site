@@ -365,7 +365,7 @@ async function route() {
 }
 
 try {
-  const data = await fetch('content/courses.json').then(r => r.json());
+  const data = await fetch('content/courses.json', { cache: 'no-cache' }).then(r => r.json());
   courses = Object.entries(data.courses).map(([id, c]) => ({ id, ...c }));
   window.addEventListener('hashchange', route);
   route();
