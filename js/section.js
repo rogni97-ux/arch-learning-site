@@ -1,18 +1,18 @@
 // =============================================================
 //  section.js — the section cut tool
 //  A plane cuts the model like a drawing section: everything on one side
-//  is hidden, the cut surfaces are filled black and outlined in white.
+//  is hidden, the cut surfaces are filled solid black (poché) and outlined in black.
 //
 //  How the black fill works (the "stencil" trick): for every surface,
 //  its back faces add 1 and its front faces subtract 1 in a hidden
 //  per-pixel counter. Where you look into a cut-open solid, the count is
 //  not zero, and exactly there a black plane is drawn.
-//  The white outline is calculated: where each triangle crosses the plane.
+//  The outline is calculated: where each triangle crosses the plane.
 // =============================================================
 import * as THREE from 'three';
 
-const FILL = 0x000000;     // cut surface colour
-const OUTLINE = 0xffffff;  // cut edge colour
+const FILL = 0x111111;     // cut surface colour: solid black, like poché on a drawing
+const OUTLINE = 0x111111;  // cut edge colour
 
 export function createSection(renderer, scene) {
   renderer.localClippingEnabled = true;
@@ -40,7 +40,7 @@ export function createSection(renderer, scene) {
   cap.visible = false;
   scene.add(cap);
 
-  // The white outline.
+  // The outline of the cut.
   const outline = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: OUTLINE }));
   outline.renderOrder = 3;
   outline.visible = false;

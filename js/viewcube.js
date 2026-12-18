@@ -13,7 +13,7 @@ const MARGIN = 16;         // pixels from the corner of the free area
 export function createViewCube(renderer, mainCamera, onPick) {
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-0.95, 0.95, 0.95, -0.95, 0.1, 10);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2.2));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xbbbbbb, 2.6));
 
   // Box face order in three.js: +x, -x, +y, -y, +z, -z
   const faceKeys = ['right', 'left', 'top', 'bottom', 'front', 'back'];
@@ -21,10 +21,10 @@ export function createViewCube(renderer, mainCamera, onPick) {
   const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materials);
   scene.add(cube);
   cube.add(new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry),
-    new THREE.LineBasicMaterial({ color: 0x6b7078 })));
+    new THREE.LineBasicMaterial({ color: 0x111111 })));
   // A soft highlight that shows which face / edge / corner the mouse is over.
   const hoverMark = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.9, depthTest: false }));
+    new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.85, depthTest: false }));
   hoverMark.visible = false;
   scene.add(hoverMark);
 
@@ -34,10 +34,10 @@ export function createViewCube(renderer, mainCamera, onPick) {
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const g = c.getContext('2d');
-      g.fillStyle = '#2a2e33';
+      g.fillStyle = '#ffffff';
       g.fillRect(0, 0, 128, 128);
-      g.fillStyle = '#e6e6e6';
-      g.font = '700 30px system-ui, sans-serif';
+      g.fillStyle = '#111111';
+      g.font = '700 30px Heebo, Assistant, system-ui, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(labels[k] ?? k, 64, 64);

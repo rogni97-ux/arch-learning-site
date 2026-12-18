@@ -15,25 +15,30 @@ import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
+import { createInk, inkIds, outlineOnly } from './ink.js';
 import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
 
 // ---------- 1. Look & feel: change these to restyle the model ----------
+// Black and white, like an architectural drawing: white surfaces, black
+// lines, greys for what is selected. Thick outlines: see js/ink.js.
 const COLORS = {
-  background: 0x15171a,  // page background
-  model:      0x3a3e44,  // the dark "clay" colour of the building
-  glass:      0x22303a,  // windows
-  edges:      0x6b7078,  // outline lines drawn on the model
-  hover:      0xff9a3c,  // light orange when the mouse is over a part
-  selected:   0xff7a00,  // strong orange when a part or group is selected
-  selectedDim: 0x6e3300, // dark orange: rest of the layer when one element is clicked
+  background: 0xffffff,  // page background (white paper)
+  model:      0xffffff,  // surfaces
+  glass:      0xe9eef0,  // windows: a faint grey
+  edges:      0x111111,  // thin lines on every sharp edge
+  hover:      0xdcdcdc,  // light grey when the mouse is over a part
+  selected:   0x9a9a9a,  // grey when a part or group is selected
+  selectedDim: 0xd2d2d2, // rest of the layer when one element is clicked (that element stays grey)
 };
+const INK_WIDTH = 2.6;   // CSS pixels: the thick outline around every object
 const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
 const EDGE_ANGLE = 30;       // degrees: edges sharper than this get an outline
+const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
 
 // ---------- 2. Scene, camera, renderer ----------
 const container = document.getElementById('viewer');
@@ -58,13 +63,19 @@ camera.userData.target = controls.target; // the view cube reads where the camer
 controls.enableDamping = true;      // smooth, slightly "heavy" orbit
 controls.maxPolarAngle = Math.PI / 2; // don't go below the ground (exactly level is allowed, for elevations)
 
-// Soft lighting: one sky/ground light + one sun for shading.
-scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+// Soft lighting, just enough to tell the faces apart: tops white, sides in
+// light greys, like a shaded axonometric.
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
 sun.position.set(1, 2, 1.5);
 scene.add(sun);
 // Section cut tool (see js/section.js); switched on from the bottom bar.
 const section = createSection(renderer, scene);
+// Thick outlines around every object (js/ink.js), drawn after the model.
+const ink = createInk(renderer, { width: INK_WIDTH });
+// What gets a thick outline: every surface on screen that is not see-through.
+const inkTargets = () => cur ? Object.values(cur.parts).flatMap(p => p.meshes).filter(m => m.visible && !m.material[0].transparent) : [];
+function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTargets()); }
 
 // ---------- 3. Settings: which models exist, and how parts are grouped ----------
 // content/models.json   : every model, its layers, and each layer's systems/disciplines
@@ -84,14 +95,14 @@ const levelOf = id => LEVEL_IDS.indexOf(MODELS[id]?.level);
 const lastInLevel = {}; // the model last shown at each scale, so zooming returns to it
 const TAX_IDS = Object.keys(TAX).filter(k => !k.startsWith('_'));
 
-const baseMaterial  = new THREE.MeshStandardMaterial({ color: COLORS.model, roughness: 0.85 });
+const baseMaterial  = new THREE.MeshStandardMaterial({ color: COLORS.model, roughness: 1 });
 const lineMaterial  = new THREE.LineBasicMaterial({ color: COLORS.edges });
-const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.2, metalness: 0.3 });
+const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.9 });
 
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
 let anim = null;      // current camera animation
 let focusBox = null;  // box of the element just clicked, to zoom to
-let focused = null;   // { key, el }: the clicked element (shown bright orange)
+let focused = null;   // { key, el }: the clicked element (shown grey)
 let hovered = null;   // part key under the mouse
 let selected = null;  // part key currently isolated, e.g. "Envelope/Windows"
 let group = null;     // group currently isolated: { tax, term, keys: Set }
@@ -107,7 +118,8 @@ let labelsOn = saved('labels', false);           // name tags pinned to parts (o
 // Visitors who asked their system for less motion get instant camera moves.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}
-const PALETTE = [0x3f7fbf, 0x2e9b78, 0xb56f9a, 0xc9b84a, 0x58a6c9, 0x8d76c4, 0x6fae6a, 0x9a9a9a];
+// "Colour by group" in black and white: each group gets a shade of grey.
+const PALETTE = [0x8c8c8c, 0xd4d4d4, 0x6c6c6c, 0xb4b4b4, 0xe8e8e8, 0x7c7c7c, 0xc4c4c4, 0xa0a0a0];
 
 // ---------- 4. Loading a model ----------
 const loaded = {};    // models already downloaded, by ID (switching back is instant)
@@ -154,7 +166,7 @@ async function loadModel(id) {
   // per frame, which is what makes a phone lag; the triangle count itself is
   // small. So each layer is merged into ONE surface mesh and ONE outline
   // mesh. Each element (e.g. one window) keeps its own triangle range, so
-  // clicking still zooms to that element and paints it bright orange.
+  // clicking still zooms to that element and paints it grey.
   const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
   for (const [key, list] of Object.entries(surfaces)) {
     const isGlass = cfg.layers[key]?.material === 'glass';
@@ -180,9 +192,14 @@ async function loadModel(id) {
       byElement.get(el).push(m);
     }
     // Copy the triangles and outlines of each element, one after another.
-    const pos = [], nrm = [], edge = [], elements = [];
+    const pos = [], nrm = [], ids = [], edge = [], elements = [];
     const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
+    // Each element gets its own thick outline (js/ink.js). Tiny ones (gravel,
+    // screws…) share one number per layer, or they would drown in ink.
+    const firstId = inkIds(byElement.size + 1), sharedId = firstId + byElement.size;
+    const tiny = box.getSize(new THREE.Vector3()).length() * 0.015;
     for (const meshes of byElement.values()) {
+      const inkId = firstId + elements.length, idStart = ids.length;
       const el = { tri: pos.length / 9, line: edge.length / 3, box: new THREE.Box3() };
       for (const m of meshes) {
         mat.multiplyMatrices(toRoot, m.matrixWorld);
@@ -193,18 +210,26 @@ async function loadModel(id) {
         for (let i = 0; i < P.count; i++) {
           v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z); el.box.expandByPoint(v);
           v.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize(); nrm.push(v.x, v.y, v.z);
+          ids.push(inkId);
         }
+        // A very dense object (52,000 triangles of gravel) would turn solid black
+        // with an edge line on every face: it only gets its thick outline (ink.js).
+        if (P.count / 3 > DENSE_TRIANGLES) continue;
         const E = new THREE.EdgesGeometry(m.geometry, EDGE_ANGLE).attributes.position;
         for (let i = 0; i < E.count; i++) { v.fromBufferAttribute(E, i).applyMatrix4(mat); edge.push(v.x, v.y, v.z); }
       }
       el.triEnd = pos.length / 9;
       el.lineEnd = edge.length / 3;
       el.box.applyMatrix4(root.matrixWorld);
+      let id = el.box.getSize(v).length() < tiny ? sharedId : inkId;
+      if (el.triEnd - el.tri > DENSE_TRIANGLES) id = outlineOnly(id);
+      if (id !== inkId) ids.fill(id, idStart);
       elements.push(el);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('inkId', new THREE.Float32BufferAttribute(ids, 1));
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
     // Two materials each: [0] the layer, [1] the clicked element (see paint()).
@@ -331,11 +356,9 @@ const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
 const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
 const termLabel = (tax, term) => L(TAX[tax]?.terms[term]) || term;
 function labelOf(key) { return L(cur.cfg.layers[key]) || key; }
-// Colour of a group: "color" in taxonomies.json, or the next colour of a
-// colour-blind-friendly palette (orange is kept for selection).
+// Colour of a group: the next shade of grey in PALETTE. (A "color" in
+// taxonomies.json is ignored: the site is black and white.)
 function termColor(tax, term) {
-  const t = TAX[tax].terms[term];
-  if (t?.color) return new THREE.Color(t.color).getHex();
   return PALETTE[Object.keys(TAX[tax].terms).indexOf(term) % PALETTE.length];
 }
 const partColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
@@ -499,19 +522,17 @@ function paint() {
     const strong = visible?.has(key);
     const isHover = key === hovered && !sel?.has(key);
     const ghost = visible && !strong;
-    // When one element was clicked, the rest of its layer turns dark orange.
+    // When one element was clicked, the rest of its layer turns light grey.
     const focusEl = selected && focused?.key === key ? focused.el : null;
     for (const m of [...p.meshes, ...p.lines]) {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
         const selColor = focusEl && i === 0 ? COLORS.selectedDim : COLORS.selected;
         if (m.isLine) {
-          mat.color.setHex(strong ? selColor : isHover ? COLORS.selected : m.userData.baseColor);
+          mat.color.setHex(m.userData.baseColor); // lines stay black
         } else {
           const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
-          mat.color.setHex(strong ? selColor : base);
-          mat.emissive.setHex(isHover ? COLORS.hover : 0x000000);
-          mat.emissiveIntensity = 0.35;
+          mat.color.setHex(strong ? selColor : isHover ? COLORS.hover : base);
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;
@@ -940,7 +961,7 @@ labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); upda
 // Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
 const doodle = initDoodle({
   glCanvas: renderer.domElement,
-  render: () => { updateFrustum(); renderer.render(scene, camera); },
+  render: () => { updateFrustum(); draw(); },
   onChange: () => { updateToolbar(); resize(); },
 });
 const doodleBtn = document.getElementById('doodle-toggle');
@@ -994,10 +1015,11 @@ function updateToolbar() {
   legend.hidden = !used.length;
 }
 
-// ---------- 11. Labels pinned to parts ----------
-// Up to MAX_LABELS name tags, each pinned to a visible point of its part.
-// The pin points are worked out when the camera stops moving; while it moves,
-// the tags simply follow those points.
+// ---------- 11. Labels beside the model, with leader lines ----------
+// Like the callouts on a drawing: up to MAX_LABELS names stand in two
+// columns, left and right of the model, each joined to a dot on its part by
+// a thin leader line. The dots are worked out when the camera stops moving;
+// while it moves, the dots follow the model and the leaders follow the dots.
 const MAX_LABELS = 8;
 const labelsEl = document.getElementById('labels');
 let anchors = [];          // [{ key, point: Vector3, el }]
@@ -1022,6 +1044,7 @@ function placeLabels() {
   if (anim) return scheduleLabels(); // wait until the camera has arrived
   labelsEl.innerHTML = '';
   anchors = [];
+  leaders = null;
   const keys = labelKeys();
   if (!keys.length) return;
   camera.updateMatrixWorld();
@@ -1047,37 +1070,90 @@ function placeLabels() {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'label';
-    const c = colourMode && partColor(key);
-    el.innerHTML = `<i${c ? ` style="background:${hex(c)}"` : ''}></i>${esc(labelOf(key))}`;
+    el.textContent = labelOf(key);
     el.onclick = () => { peekArticle(); location.hash = partHash(key); };
     el.onmouseenter = () => { hovered = key; paint(); };
     el.onmouseleave = () => { hovered = null; paint(); };
     labelsEl.appendChild(el);
     anchors.push({ key, point, el });
   }
-  // Measure every tag once now, not every frame (reading sizes while moving
+  if (!anchors.length) return;
+  // The leader lines and dots are drawn on one SVG under the names.
+  leaders = document.createElementNS(SVG_NS, 'svg');
+  leaders.setAttribute('class', 'leaders');
+  labelsEl.prepend(leaders);
+  for (const a of anchors) {
+    a.line = document.createElementNS(SVG_NS, 'polyline');
+    a.dot = document.createElementNS(SVG_NS, 'circle');
+    a.dot.setAttribute('r', 3.2);
+    leaders.append(a.line, a.dot);
+  }
+  // Measure every name once now, not every frame (reading sizes while moving
   // things forces the browser to redo the page layout, which is slow).
   for (const a of anchors) a.w = a.el.offsetWidth || 80;
   moveLabels();
   invalidate();
 }
 
-// Every frame: put each tag at its pin point, nudging tags that would overlap.
+// Every frame: dots on the model, names in a column beside it, leaders between.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let leaders = null;
+const ROW = 24;         // pixels between two names in a column
+const GAP = 28;         // pixels between the model and the names
+const SHOULDER = 12;    // the short level stroke of a leader, next to its name
 function moveLabels() {
   if (!anchors.length) return;
   const v = new THREE.Vector3();
-  const placed = [];
+  // Where the model (or the isolated parts) is on screen.
+  const sel = preview ?? selectedKeys();
+  const box = new THREE.Box3();
+  for (const [k, p] of Object.entries(cur.parts)) if (!sel || sel.has(k)) box.union(p.box);
+  let minX = Infinity, maxX = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+    const x = (v.x + 1) / 2 * innerWidth;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+  }
+  // Keep clear of the view cube and scale ladder (right side; left in Hebrew).
+  const fa = freeArea(), room = innerWidth > 800 ? 110 : 0, L = fa.L + (rtl ? room : 0), R = fa.R - (rtl ? 0 : room);
   const items = anchors.map(a => {
     v.copy(a.point).project(camera);
     return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
-  }).sort((p, q) => p.y - q.y);
-  for (const it of items) {
-    const w = it.a.w, h = 24;
-    let y = it.y - h - 8;
-    for (const r of placed) if (it.x < r.x + r.w && it.x + w > r.x && y < r.y + h && y + h > r.y) y = r.y + h + 2;
-    placed.push({ x: it.x, y, w });
-    it.a.el.style.transform = `translate(${it.x - 6}px, ${y}px)`;
-    it.a.el.style.setProperty('--stem', `${Math.max(8, it.y - y - h)}px`);
+  });
+  const mid = (minX + maxX) / 2;
+  const widest = side => Math.max(0, ...items.filter(it => it.side === side).map(it => it.a.w));
+  items.forEach(it => (it.side = it.x < mid ? 'left' : 'right'));
+  // No room on one side (the model reaches the list, say)? All names go to the other.
+  const fits = side => side === 'left' ? minX - GAP - SHOULDER - widest('left') >= L + 14
+    : maxX + GAP + SHOULDER + widest('right') <= R - 14;
+  for (const [side, other] of [['left', 'right'], ['right', 'left']]) {
+    if (fits(side)) continue;
+    const moved = items.filter(it => it.side === side);
+    moved.forEach(it => (it.side = other));
+    if (!fits(other)) moved.forEach(it => (it.side = side)); // no room there either: leave them
+  }
+  // Column edges: just outside the model, but never off the free area.
+  const leftEdge = Math.max(L + 14 + widest('left') + SHOULDER, Math.min(minX - GAP, mid - 40));
+  const rightEdge = Math.min(R - 14 - widest('right') - SHOULDER, Math.max(maxX + GAP, mid + 40));
+  const top = 70, bottom = innerHeight - 90;
+  for (const side of ['left', 'right']) {
+    const col = items.filter(it => it.side === side).sort((p, q) => p.y - q.y);
+    // Each name level with its dot, pushed apart so none overlap,
+    // then the whole column lifted back if it ran off the bottom.
+    let y = -Infinity;
+    for (const it of col) { it.ly = Math.max(it.y, y + ROW, top); y = it.ly; }
+    for (let i = col.length - 1; i >= 0; i--) col[i].ly = Math.min(col[i].ly, i < col.length - 1 ? col[i + 1].ly - ROW : bottom);
+    for (const it of col) {
+      const edge = side === 'left' ? leftEdge : rightEdge;
+      const dir = side === 'left' ? 1 : -1;       // from the name towards the model
+      const elbow = edge + dir * SHOULDER;
+      const textX = side === 'left' ? edge - it.a.w - 4 : edge + 4;
+      it.a.el.style.transform = `translate(${Math.round(textX)}px, ${Math.round(it.ly - 11)}px)`;
+      it.a.el.classList.toggle('right', side === 'right');
+      it.a.line.setAttribute('points', `${edge},${it.ly} ${elbow},${it.ly} ${it.x},${it.y}`);
+      it.a.dot.setAttribute('cx', it.x);
+      it.a.dot.setAttribute('cy', it.y);
+    }
   }
 }
 
@@ -1200,7 +1276,7 @@ renderer.setAnimationLoop(() => {
   dirtyFrames--;
   const fa = freeArea();
   updateFrustum(fa); // keeps the model centred while the panel slides
-  renderer.render(scene, camera);
+  draw();
   viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
   // The scale ladder sits under the cube.
   const lodX = Math.round((rtl ? fa.L + 96 + 32 : fa.R) - 16 - 48 - lod.offsetWidth / 2);
