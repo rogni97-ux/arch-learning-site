@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createInk, inkIds, outlineOnly } from './ink.js';
+import { createInk, inkIds, outlineOnly, addHatch, setHatch } from './ink.js';
 
 // Exporters often compress models: Draco or Meshopt for the geometry
 // (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
@@ -77,12 +77,11 @@ export function modelErrorKey(err) {
 const COLORS = {
   background: 0xffffff,
   model: 0xffffff,     // white surfaces
-  marked: 0xf0f0f0,    // layers that have content for students (a faint grey)
-  glass: 0xe9eef0,
+  glass: 0xffffff,
   edges: 0x111111,     // thin black lines on sharp edges
-  hover: 0xdcdcdc,
-  selected: 0x9a9a9a,
 };
+// Hatching (thin diagonal lines) instead of colour: gap between lines in pixels.
+const HATCH = { hover: 10, selected: 6 };
 const GHOST = 0.1;        // how visible the rest stays when a layer is selected
 const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
 const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
@@ -99,11 +98,8 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); // even light: plain white faces, like paper
   const ink = createInk(renderer); // thick outline around every object
-  sun.position.set(1, 2, 1.5);
-  scene.add(sun);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -222,7 +218,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       const short = path.slice(common);
       const isGlass = list.filter(m => [m.material].flat().some(mt => mt?.transparent || /glass|glaz/i.test(mt?.name))).length > list.length / 2
         || /glass|glaz|window pane/i.test(short.at(-1));
-      parts[key] = buildLayer(key, list, isGlass, modelBox.getSize(new THREE.Vector3()).length() * 0.015);
+      parts[key] = buildLayer(key, list, isGlass, assoc, modelBox.getSize(new THREE.Vector3()).length() * 0.015);
       layers.push({ key, name: prettyName(short.at(-1)), group: short.slice(0, -1).map(prettyName).join(' / '), count: list.length });
     }
     selected = hovered = null; hidden = new Set(); marked = new Set();
@@ -234,18 +230,23 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   // Each layer becomes ONE surface mesh and ONE outline (fast, even with
   // thousands of small surfaces from CAD).
   // tiny: objects smaller than this share one outline number per layer (gravel, screws…).
-  function buildLayer(key, list, isGlass, tiny) {
+  function buildLayer(key, list, isGlass, assoc, tiny) {
     const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
     const pos = [], nrm = [], ids = [], edge = [];
     const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
-    const firstId = inkIds(list.length + 1); // each object of the file gets its own thick outline
+    // Each object of the file (a polysurface, whose faces three.js keeps as
+    // separate meshes in one group) gets its own thick outline.
+    const objectOf = m => (m.parent && assoc.get(m.parent)?.meshes !== undefined ? m.parent : m);
+    const objects = [...new Set(list.map(objectOf))];
+    const firstId = inkIds(objects.length + 1);
     const objBox = new THREE.Box3(), size = new THREE.Vector3();
-    for (const [n, m] of list.entries()) {
+    for (const m of list) {
+      const n = objects.indexOf(objectOf(m));
       // (Not setFromObject: the object is already out of the tree, and that would reset its position.)
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       const small = objBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size).length() < tiny;
       const dense = (m.geometry.index ?? m.geometry.attributes.position).count / 3 > DENSE_TRIANGLES;
-      const id = dense ? outlineOnly(firstId + n) : small ? firstId + list.length : firstId + n;
+      const id = dense ? outlineOnly(firstId + n) : small ? firstId + objects.length : firstId + n;
       mat.multiplyMatrices(toRoot, m.matrixWorld);
       nmat.getNormalMatrix(mat);
       let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
@@ -268,9 +269,9 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     geo.setAttribute('inkId', new THREE.Float32BufferAttribute(ids, 1));
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
-    const surf = new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
+    const surf = addHatch(new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
       roughness: 1, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     const mesh = new THREE.Mesh(geo, surf);
     mesh.userData = { key, isGlass };
     const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: COLORS.edges }));
@@ -289,8 +290,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       p.mesh.visible = p.lines.visible = !isHidden;
       const ghost = selected && key !== selected;
       const m = p.mesh.material;
-      const base = p.mesh.userData.isGlass ? COLORS.glass : marked.has(key) ? COLORS.marked : COLORS.model;
-      m.color.setHex(key === selected ? COLORS.selected : key === hovered ? COLORS.hover : base);
+      setHatch(m, key === selected ? HATCH.selected : key === hovered ? HATCH.hover : 0, renderer.getPixelRatio());
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
       p.lines.material.color.setHex(COLORS.edges);

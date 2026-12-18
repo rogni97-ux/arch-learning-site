@@ -15,7 +15,7 @@ import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
-import { createInk, inkIds, outlineOnly } from './ink.js';
+import { createInk, inkIds, outlineOnly, addHatch, setHatch, hatchCss } from './ink.js';
 import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
@@ -23,17 +23,22 @@ translatePage(); // interface text in the chosen language, right-to-left for Heb
 
 // ---------- 1. Look & feel: change these to restyle the model ----------
 // Black and white, like an architectural drawing: white surfaces, black
-// lines, greys for what is selected. Thick outlines: see js/ink.js.
+// lines, and hatching (thin diagonal lines) instead of colours for what is
+// hovered or selected. Thick outlines: see js/ink.js.
 const COLORS = {
   background: 0xffffff,  // page background (white paper)
   model:      0xffffff,  // surfaces
-  glass:      0xe9eef0,  // windows: a faint grey
+  glass:      0xffffff,  // windows
   edges:      0x111111,  // thin lines on every sharp edge
-  hover:      0xdcdcdc,  // light grey when the mouse is over a part
-  selected:   0x9a9a9a,  // grey when a part or group is selected
-  selectedDim: 0xd2d2d2, // rest of the layer when one element is clicked (that element stays grey)
 };
-const INK_WIDTH = 2.6;   // CSS pixels: the thick outline around every object
+const HATCH = {          // gap between hatch lines, in screen pixels (0 = plain white)
+  hover:    10,          // the part under the mouse
+  selected: 7,           // a selected part or group
+  element:  4,           // the one object you clicked (the whole polysurface); the rest of its layer stays white
+  groups:   [4, 8, 0, 12, 6, 16, 3, 10], // "Colour by group": each group its own hatch
+};
+const INK_WIDTH = 4.5;   // CSS pixels: the thick outline where the model meets the background
+const INK_INNER = 2.2;   // CSS pixels: the outline between two objects
 const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
@@ -63,16 +68,13 @@ camera.userData.target = controls.target; // the view cube reads where the camer
 controls.enableDamping = true;      // smooth, slightly "heavy" orbit
 controls.maxPolarAngle = Math.PI / 2; // don't go below the ground (exactly level is allowed, for elevations)
 
-// Soft lighting, just enough to tell the faces apart: tops white, sides in
-// light greys, like a shaded axonometric.
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.4));
-const sun = new THREE.DirectionalLight(0xffffff, 0.9);
-sun.position.set(1, 2, 1.5);
-scene.add(sun);
+// Even light from everywhere: every face is plain white, like paper. The
+// lines and outlines show the form, as in a line drawing.
+scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); // π = full white (three.js light units)
 // Section cut tool (see js/section.js); switched on from the bottom bar.
 const section = createSection(renderer, scene);
 // Thick outlines around every object (js/ink.js), drawn after the model.
-const ink = createInk(renderer, { width: INK_WIDTH });
+const ink = createInk(renderer, { width: INK_WIDTH, innerWidth: INK_INNER });
 // What gets a thick outline: every surface on screen that is not see-through.
 const inkTargets = () => cur ? Object.values(cur.parts).flatMap(p => p.meshes).filter(m => m.visible && !m.material[0].transparent) : [];
 function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTargets()); }
@@ -101,7 +103,7 @@ const TAX_IDS = Object.keys(TAX).filter(k => !k.startsWith('_'));
 
 const baseMaterial  = new THREE.MeshStandardMaterial({ color: COLORS.model, roughness: 1 });
 const lineMaterial  = new THREE.LineBasicMaterial({ color: COLORS.edges });
-const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.9 });
+const glassMaterial = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 1 });
 
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize(); // camera direction from the target
 let anim = null;      // current camera animation
@@ -122,8 +124,6 @@ let labelsOn = saved('labels', false);           // name tags pinned to parts (o
 // Visitors who asked their system for less motion get instant camera moves.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { browseBy = TAX[localStorage.getItem('browseBy')] ? localStorage.getItem('browseBy') : browseBy; } catch {}
-// "Colour by group" in black and white: each group gets a shade of grey.
-const PALETTE = [0x8c8c8c, 0xd4d4d4, 0x6c6c6c, 0xb4b4b4, 0xe8e8e8, 0x7c7c7c, 0xc4c4c4, 0xa0a0a0];
 
 // ---------- 4. Loading a model ----------
 const loaded = {};    // models already downloaded, by ID (switching back is instant)
@@ -238,7 +238,7 @@ async function loadModel(id) {
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
     // Two materials each: [0] the layer, [1] the clicked element (see paint()).
     const surfaceMat = () => {
-      const m = (isGlass ? glassMaterial : baseMaterial).clone();
+      const m = addHatch((isGlass ? glassMaterial : baseMaterial).clone());
       // Push surfaces back a hair so the edge lines draw cleanly on top.
       m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
       return m;
@@ -360,13 +360,10 @@ const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
 const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
 const termLabel = (tax, term) => L(TAX[tax]?.terms[term]) || term;
 function labelOf(key) { return L(cur.cfg.layers[key]) || key; }
-// Colour of a group: the next shade of grey in PALETTE. (A "color" in
-// taxonomies.json is ignored: the site is black and white.)
-function termColor(tax, term) {
-  return PALETTE[Object.keys(TAX[tax].terms).indexOf(term) % PALETTE.length];
-}
-const partColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
-const hex = c => '#' + c.toString(16).padStart(6, '0');
+// "Colour by group" in black and white: each group gets its own hatch (see
+// HATCH.groups). A "color" in taxonomies.json is ignored.
+const termHatch = (tax, term) => HATCH.groups[Object.keys(TAX[tax].terms).indexOf(term) % HATCH.groups.length];
+const partHatch = key => { const t = termsOf(key, browseBy)[0]; return t ? termHatch(browseBy, t) : 0; };
 function boxOf(keys) {
   const b = new THREE.Box3();
   keys.forEach(k => b.union(cur.parts[k].box));
@@ -385,7 +382,8 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
   const minSize = Math.min(MIN_FOCUS_SIZE, cur.box.getSize(new THREE.Vector3()).length());
   const size = Math.max(box.getSize(new THREE.Vector3()).length(), minSize);
   const { L, R } = freeArea(true);
-  const zoom = Math.min(R - L, innerHeight) / (size * margin);
+  // With labels on, leave a column free on each side for the names (section 11).
+  const zoom = Math.min(R - L - labelRoom(R - L), innerHeight) / (size * margin);
   dir = (dir ?? (animate ? currentDir() : ISO_DIR)).clone().normalize();
   // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
@@ -531,12 +529,11 @@ function paint() {
     for (const m of [...p.meshes, ...p.lines]) {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
-        const selColor = focusEl && i === 0 ? COLORS.selectedDim : COLORS.selected;
-        if (m.isLine) {
-          mat.color.setHex(m.userData.baseColor); // lines stay black
-        } else {
-          const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
-          mat.color.setHex(strong ? selColor : isHover ? COLORS.hover : base);
+        if (!m.isLine) { // (lines stay black)
+          // One object clicked: only that object is hatched, the rest of its layer stays white.
+          const selGap = focusEl ? (i === 1 ? HATCH.element : 0) : HATCH.selected;
+          const base = colourMode ? partHatch(key) : 0;
+          setHatch(mat, strong ? selGap : isHover ? HATCH.hover : base, renderer.getPixelRatio());
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;
@@ -847,7 +844,7 @@ function buildSidebar() {
       (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
         : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
       `<span class="count">${g.keys.length}</span>`;
-    if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hex(termColor(browseBy, g.term))}"></i>`);
+    if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hatchCss(termHatch(browseBy, g.term))}"></i>`);
     // Clicking anywhere on the row except the name folds the group.
     head.onclick = e => { if (!e.target.closest('a')) toggleGroup(div, g.term); };
     // View mode on hover: isolate every part of this group in the model.
@@ -960,7 +957,10 @@ xray.oninput = () => { ghostOpacity = Math.max(0.01, xray.value / 100); save('xr
 const colourBtn = document.getElementById('colour-mode');
 colourBtn.onclick = () => { colourMode = !colourMode; save('colourMode', colourMode); updateToolbar(); paint(); };
 const labelsBtn = document.getElementById('labels-toggle');
-labelsBtn.onclick = () => { labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels(); };
+labelsBtn.onclick = () => {
+  labelsOn = !labelsOn; save('labels', labelsOn); updateToolbar(); scheduleLabels();
+  frame(selectedKeys() ? boxOf([...selectedKeys()]) : cur.box); // make (or give back) room for the names
+};
 
 // Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
 const doodle = initDoodle({
@@ -1015,7 +1015,7 @@ function updateToolbar() {
   const legend = document.getElementById('legend');
   if (!colourMode || !cur) { legend.hidden = true; return; }
   const used = Object.keys(TAX[browseBy].terms).filter(t => Object.keys(cur.parts).some(k => termsOf(k, browseBy)[0] === t));
-  legend.innerHTML = used.map(t => `<span><i style="background:${hex(termColor(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
+  legend.innerHTML = used.map(t => `<span><i style="background:${hatchCss(termHatch(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
   legend.hidden = !used.length;
 }
 
@@ -1025,6 +1025,8 @@ function updateToolbar() {
 // a thin leader line. The dots are worked out when the camera stops moving;
 // while it moves, the dots follow the model and the leaders follow the dots.
 const MAX_LABELS = 8;
+// Room the camera leaves free beside the model for the names, in pixels.
+const labelRoom = width => labelsOn ? Math.min(2 * 170, width * 0.45) : 0;
 const labelsEl = document.getElementById('labels');
 let anchors = [];          // [{ key, point: Vector3, el }]
 let labelTimer = null;
