@@ -15,7 +15,7 @@
 //
 //  const ink = createInk(renderer);
 //  ink.draw(scene, camera, objects)   // after renderer.render(scene, camera)
-//  ink.width = 2.5                    // line width in CSS pixels
+//  ink.width = 4.5, ink.innerWidth = 2.2   // line widths in CSS pixels
 //
 //  Each merged layer numbers its objects with an inkId attribute per vertex;
 //  inkIds(n) hands out n numbers no other layer uses.
@@ -29,7 +29,29 @@ export function inkIds(n) { const first = nextId; nextId += n; return first; }
 // would get a black ring).
 export const outlineOnly = n => -(n + 1);
 
-export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
+// Hatching instead of colour, like a drawing: thin black diagonal lines
+// across a surface. setHatch(material, gap) with gap in CSS pixels between
+// the lines; 0 = plain white. (Works on the built-in three.js materials.)
+export function addHatch(material) {
+  material.userData.hatch = { value: new THREE.Vector2(0, 1) }; // gap, line width (device pixels)
+  material.onBeforeCompile = shader => {
+    shader.uniforms.hatch = material.userData.hatch;
+    shader.fragmentShader = 'uniform vec2 hatch;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+      `#include <dithering_fragment>
+      if (hatch.x > 0.0 && mod(gl_FragCoord.x + gl_FragCoord.y, hatch.x) < hatch.y) gl_FragColor.rgb = vec3(0.067);`);
+  };
+  material.customProgramCacheKey = () => 'hatch';
+  return material;
+}
+export function setHatch(material, gap, pixelRatio = 1) {
+  material.userData.hatch.value.set(gap * pixelRatio * Math.SQRT2, Math.max(1, pixelRatio) * 1.1);
+}
+// The same hatch for a swatch on the page (legend, list).
+export const hatchCss = gap => gap ? `repeating-linear-gradient(-45deg, #111 0 1px, #fff 1px ${gap}px)` : '#fff';
+
+// width: the outline where the model meets the background; between two
+// objects, and where one passes in front of another, it is innerWidth.
+export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x111111 } = {}) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
     depthTexture: new THREE.DepthTexture(1, 1),
@@ -63,12 +85,12 @@ export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
   });
 
   // Pass 2: find the outlines and paint them over the picture on screen.
-  const RINGS = 3;
+  const RINGS = 5;
   const inkMaterial = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
     uniforms: {
       tId: { value: target.texture }, tDepth: { value: target.depthTexture },
-      texel: { value: new THREE.Vector2() }, radius: { value: 2 }, depthStep: { value: 0.001 },
+      texel: { value: new THREE.Vector2() }, radius: { value: 2 }, depthStep: { value: 0.001 }, inner: { value: 0.5 },
       ink: { value: new THREE.Color(color) },
     },
     vertexShader: /* glsl */`
@@ -77,7 +99,7 @@ export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
     fragmentShader: /* glsl */`
       uniform sampler2D tId, tDepth;
       uniform vec2 texel;
-      uniform float radius, depthStep;
+      uniform float radius, depthStep, inner;
       uniform vec3 ink;
       varying vec2 vUv;
       // An object's number; negative for "rim only" objects (see outlineOnly).
@@ -100,14 +122,16 @@ export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
         for (int ring = 0; ring < ${RINGS}; ring++) {
           float r = radius * (1.0 - float(ring) / ${RINGS}.0);
           float weight = 0.55 + 0.45 * float(ring) / ${RINGS - 1}.0;
+          bool outer = r > radius * inner + 0.01; // the outer rings only count against the background
           for (int k = 0; k < 4; k++) {
             vec2 dir = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(0.0, 1.0) : k == 2 ? vec2(0.7071, 0.7071) : vec2(0.7071, -0.7071);
             vec2 o = dir * r * texel;
             float ia = idAt(vUv + o), ib = idAt(vUv - o);
-            bool edge = differ(ia, id) || differ(ib, id);
+            bool edge = outer ? (ia == 0.0) != (id == 0.0) || (ib == 0.0) != (id == 0.0)
+                              : differ(ia, id) || differ(ib, id);
             // Same object: a jump in depth (one part in front of another).
             // Comparing both sides with the middle ignores smooth slopes.
-            if (!edge && id > 0.0) edge = abs(depthAt(vUv + o) + depthAt(vUv - o) - 2.0 * d) > depthStep;
+            if (!edge && !outer && id > 0.0) edge = abs(depthAt(vUv + o) + depthAt(vUv - o) - 2.0 * d) > depthStep;
             if (edge) a = max(a, weight);
           }
         }
@@ -125,7 +149,7 @@ export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
   const hiddenNow = [];
 
   const api = {
-    width,
+    width, innerWidth,
     enabled: true,
     // objects: the meshes to outline (everything else drawn is left alone).
     draw(scene, camera, objects) {
@@ -162,9 +186,10 @@ export function createInk(renderer, { width = 2.4, color = 0x111111 } = {}) {
       const u = inkMaterial.uniforms;
       u.texel.value.set(1 / size.x, 1 / size.y);
       u.radius.value = api.width * pr / 2;
+      u.inner.value = Math.min(1, api.innerWidth / api.width);
       // A depth jump counts when it is several pixels deep.
       const pxWorld = camera.isOrthographicCamera ? (camera.top - camera.bottom) / camera.zoom / size.y : 0.01;
-      u.depthStep.value = (pxWorld * u.radius.value * 6) / Math.max(1e-6, camera.far - camera.near);
+      u.depthStep.value = (pxWorld * u.radius.value * u.inner.value * 6) / Math.max(1e-6, camera.far - camera.near);
       renderer.autoClear = false;
       renderer.render(quadScene, quadCam);
       renderer.autoClear = autoClear;
