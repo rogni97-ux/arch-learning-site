@@ -8,12 +8,12 @@ until the real models arrive:
             model/building-small.glb    private house: walls, slabs, pitched roof, windows, garden
             model/building-public.glb   public building: colonnade, hall, glazing, roof, ramp
   Floor     model/floor-typical.glb     one floor: slab, walls, partitions, core, windows, furniture
-  Detail    model/detail-facade.glb     wall section: concrete, insulation, stone, anchors, window
-            model/detail-stair.glb      stair: slabs, steps, landing, handrail
+  Detail    model/detail-stair.glb      stair: slabs, steps, landing, handrail
             model/detail-furniture.glb  kitchen: base and wall cabinets, worktop, table, chairs
             model/detail-landscape.glb  street edge: paving, kerb, drain, planter, tree, bench
 
-(The medium residential building, model/building.glb, is a real model.)
+(The medium residential building, model/building.glb, and the two facade
+details, model/detail-aluminium.glb and model/detail-facade.glb, are real models.)
 
 Run from the repository folder:   python3 tools/make_placeholder_models.py
 
@@ -273,40 +273,6 @@ def floor_typical():
     m.save(OUT / "floor-typical.glb")
 
 
-def detail_facade():
-    """A 2.4 m wide piece of an outer wall, cut open to show its layers."""
-    m = Model()
-    W, H = 2.4, 3.2
-    m.box("Structure", "Slab-edge", (0, -0.1, -1.0), (W, 0.2, 2.2))
-    m.box("Structure", "Slab-edge", (0, H + 0.1, -1.0), (W, 0.2, 2.2))
-    # Concrete wall with a window opening.
-    m.box("Structure", "Concrete-wall", (-0.85, H / 2, 0.1), (0.7, H, 0.2))
-    m.box("Structure", "Concrete-wall", (0.85, H / 2, 0.1), (0.7, H, 0.2))
-    m.box("Structure", "Concrete-wall", (0, 0.45, 0.1), (1.0, 0.9, 0.2))
-    m.box("Structure", "Concrete-wall", (0, H - 0.3, 0.1), (1.0, 0.6, 0.2))
-    # Insulation boards, stopping short so the layers can be read.
-    m.box("Envelope", "Insulation", (-0.85, H / 2 - 0.2, 0.25), (0.7, H - 0.4, 0.05))
-    m.box("Envelope", "Insulation", (0.85, H / 2 - 0.2, 0.25), (0.7, H - 0.4, 0.05))
-    # Stone panels (60 x 40 cm, 3 cm thick) with joints, only on the lower part.
-    for row in range(6):
-        for col, x in enumerate((-1.05, -0.65, 0.65, 1.05)):
-            m.box("Envelope", "Stone", (x, 0.2 + row * 0.42, 0.34), (0.38, 0.4, 0.03))
-        if row < 2:
-            for x in (-0.2, 0.2):
-                m.box("Envelope", "Stone", (x, 0.2 + row * 0.42, 0.34), (0.38, 0.4, 0.03))
-    # Steel anchors holding the stone, behind the joints.
-    for row in range(6):
-        for x in (-0.85, 0.85):
-            m.box("Envelope", "Anchors", (x, 0.41 + row * 0.42, 0.3), (0.04, 0.04, 0.1))
-    # Window: frame + glass.
-    m.box("Envelope", "Window", (0, 0.92, 0.12), (1.0, 0.05, 0.16))
-    m.box("Envelope", "Window", (0, H - 0.62, 0.12), (1.0, 0.05, 0.16))
-    m.box("Envelope", "Window", (-0.48, H / 2 + 0.15, 0.12), (0.05, H - 1.55, 0.16))
-    m.box("Envelope", "Window", (0.48, H / 2 + 0.15, 0.12), (0.05, H - 1.55, 0.16))
-    m.box("Envelope", "Glass", (0, H / 2 + 0.15, 0.12), (0.92, H - 1.6, 0.02))
-    m.save(OUT / "detail-facade.glb")
-
-
 def detail_furniture():
     """A small kitchen: base and wall cabinets, worktop, table with chairs."""
     m = Model()
@@ -358,7 +324,6 @@ if __name__ == "__main__":
     building_small()
     building_public()
     floor_typical()
-    detail_facade()
     detail_stair()
     detail_furniture()
     detail_landscape()

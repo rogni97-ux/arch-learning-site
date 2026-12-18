@@ -1,5 +1,5 @@
 {
-  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md. 'level' puts a model under one of the 'levels' (City, Building, Floor, Detail); the rail shows one button per level, with a menu when a level has more than one model. The zoom buttons move between levels in this order.",
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md. 'level' puts a model under one of the 'levels' (City, Building, Floor, Detail); the rail shows one button per level, with a menu when a level has more than one model. The zoom buttons move between levels in this order. 'variant' links models that show the same thing built differently (e.g. aluminium or stone facade): models with the same variant 'group' get a switch at the top of the sidebar, captioned by that group under 'variants'.",
   "default": "building",
   "levels": {
     "city": {
@@ -21,6 +21,12 @@
       "label": "Detail",
       "label_he": "פרט",
       "icon": "detail"
+    }
+  },
+  "variants": {
+    "facade": {
+      "label": "Cladding",
+      "label_he": "חיפוי"
     }
   },
   "models": {
@@ -531,53 +537,24 @@
         }
       }
     },
-    "detail-facade": {
-      "label": "Facade",
-      "label_he": "חזית",
-      "note": "Stone wall section",
-      "note_he": "חתך קיר אבן",
+    "detail-aluminium": {
+      "label": "Aluminium facade",
+      "label_he": "חזית אלומיניום",
+      "note": "Wall section with aluminium cladding",
+      "note_he": "חתך קיר עם חיפוי אלומיניום",
       "level": "detail",
       "icon": "facade",
-      "placeholder": true,
-      "file": "model/detail-facade.glb",
+      "variant": {
+        "group": "facade",
+        "label": "Aluminium",
+        "label_he": "אלומיניום"
+      },
+      "file": "model/detail-aluminium.glb",
       "layers": {
-        "Structure/Concrete-wall": {
-          "label": "Concrete wall",
-          "label_he": "קיר בטון",
-          "article": "load-bearing-walls",
-          "systems": [
-            "Structure"
-          ],
-          "disciplines": [
-            "Structural-engineering"
-          ]
-        },
-        "Structure/Slab-edge": {
-          "label": "Slab edge",
-          "label_he": "שפת תקרה",
-          "article": "floor-slabs",
-          "systems": [
-            "Structure"
-          ],
-          "disciplines": [
-            "Structural-engineering"
-          ]
-        },
-        "Envelope/Insulation": {
-          "label": "Thermal insulation",
-          "label_he": "בידוד תרמי",
-          "article": "insulation",
-          "systems": [
-            "Envelope"
-          ],
-          "disciplines": [
-            "Building-physics"
-          ]
-        },
-        "Envelope/Stone": {
-          "label": "Stone cladding",
-          "label_he": "חיפוי אבן",
-          "article": "stone-cladding",
+        "Envelope/Cladding": {
+          "label": "Aluminium cladding panels",
+          "label_he": "פאנלי חיפוי אלומיניום",
+          "article": "envelope",
           "systems": [
             "Envelope"
           ],
@@ -587,15 +564,59 @@
           ]
         },
         "Envelope/Anchors": {
-          "label": "Steel anchors",
-          "label_he": "עוגנים",
-          "article": "stone-cladding",
+          "label": "Cladding anchors and brackets",
+          "label_he": "עוגנים ותושבות לחיפוי",
+          "article": "envelope",
           "systems": [
             "Envelope",
             "Structure"
           ],
           "disciplines": [
             "Structural-engineering"
+          ]
+        },
+        "Envelope/Insulation": {
+          "label": "Mineral wool insulation",
+          "label_he": "בידוד צמר סלעים",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Waterproofing": {
+          "label": "Flashing and membrane",
+          "label_he": "פחים ויריעות איטום",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Timber": {
+          "label": "Timber",
+          "label_he": "עץ",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Envelope/Plaster": {
+          "label": "Plaster",
+          "label_he": "טיח",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture"
           ]
         },
         "Envelope/Window": {
@@ -621,6 +642,392 @@
             "Building-physics"
           ],
           "material": "glass"
+        },
+        "Envelope/Blind": {
+          "label": "Sun blind",
+          "label_he": "תריס הצללה",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Structure/Concrete-wall": {
+          "label": "Concrete wall",
+          "label_he": "קיר בטון",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Steel-frame": {
+          "label": "Steel frame",
+          "label_he": "שלד פלדה",
+          "article": "beams",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Roof/Gravel": {
+          "label": "Roof gravel",
+          "label_he": "חצץ גג",
+          "article": "flat-roof-drainage",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Interior/Flooring": {
+          "label": "Oak parquet",
+          "label_he": "פרקט אלון",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Screed": {
+          "label": "Screed",
+          "label_he": "מדה",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Interior/Sound-insulation": {
+          "label": "Sound insulation",
+          "label_he": "בידוד אקוסטי",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Interior/Ceiling": {
+          "label": "Ceiling board",
+          "label_he": "לוחות תקרה",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Technical/Pipes": {
+          "label": "Heating pipes",
+          "label_he": "צנרת חימום",
+          "article": "floor-slabs",
+          "systems": [
+            "Technical"
+          ],
+          "disciplines": [
+            "Plumbing"
+          ]
+        }
+      }
+    },
+    "detail-facade": {
+      "label": "Stone facade",
+      "label_he": "חזית אבן",
+      "note": "Wall section with travertine cladding",
+      "note_he": "חתך קיר עם חיפוי טרוורטין",
+      "level": "detail",
+      "icon": "facade",
+      "variant": {
+        "group": "facade",
+        "label": "Stone",
+        "label_he": "אבן"
+      },
+      "file": "model/detail-facade.glb",
+      "layers": {
+        "Envelope/Stone": {
+          "label": "Travertine cladding",
+          "label_he": "חיפוי אבן טרוורטין",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Anchors": {
+          "label": "Stone anchors and brackets",
+          "label_he": "עוגנים ותושבות לאבן",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope",
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Envelope/Sealant": {
+          "label": "Joint sealant",
+          "label_he": "איטום מישקים",
+          "article": "stone-cladding",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Insulation": {
+          "label": "Mineral wool insulation",
+          "label_he": "בידוד צמר סלעים",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Waterproofing": {
+          "label": "Flashing and membrane",
+          "label_he": "פחים ויריעות איטום",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Timber": {
+          "label": "Timber",
+          "label_he": "עץ",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Envelope/Plaster": {
+          "label": "Plaster",
+          "label_he": "טיח",
+          "article": "envelope",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Envelope/Window": {
+          "label": "Window frame",
+          "label_he": "מסגרת חלון",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Glass": {
+          "label": "Glass",
+          "label_he": "זכוכית",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ],
+          "material": "glass"
+        },
+        "Envelope/Gaskets": {
+          "label": "EPDM gaskets",
+          "label_he": "אטמי EPDM",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Envelope/Blind": {
+          "label": "Sun blind",
+          "label_he": "תריס הצללה",
+          "article": "windows",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture",
+            "Building-physics"
+          ]
+        },
+        "Envelope/Railing": {
+          "label": "Railing",
+          "label_he": "מעקה",
+          "article": "balconies",
+          "systems": [
+            "Envelope"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Structure/Concrete-wall": {
+          "label": "Concrete wall",
+          "label_he": "קיר בטון",
+          "article": "load-bearing-walls",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Slabs": {
+          "label": "Floor slabs",
+          "label_he": "תקרות",
+          "article": "floor-slabs",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Structure/Steel-frame": {
+          "label": "Steel frame",
+          "label_he": "שלד פלדה",
+          "article": "beams",
+          "systems": [
+            "Structure"
+          ],
+          "disciplines": [
+            "Structural-engineering"
+          ]
+        },
+        "Infrastructure/Drainage": {
+          "label": "Gutter",
+          "label_he": "מרזב",
+          "article": "flat-roof-drainage",
+          "systems": [
+            "Infrastructure",
+            "Envelope"
+          ],
+          "disciplines": [
+            "Plumbing"
+          ]
+        },
+        "Landscape/Grass": {
+          "label": "Grass",
+          "label_he": "דשא",
+          "article": "envelope",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Site/Soil": {
+          "label": "Soil",
+          "label_he": "קרקע",
+          "article": "envelope",
+          "systems": [
+            "Open-space"
+          ],
+          "disciplines": [
+            "Landscape"
+          ]
+        },
+        "Interior/Flooring": {
+          "label": "Carpet",
+          "label_he": "שטיח",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Interior/Screed": {
+          "label": "Screed",
+          "label_he": "מדה",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Interior/Sound-insulation": {
+          "label": "Sound insulation",
+          "label_he": "בידוד אקוסטי",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Building-physics"
+          ]
+        },
+        "Interior/Ceiling": {
+          "label": "Ceiling board",
+          "label_he": "לוחות תקרה",
+          "article": "floor-slabs",
+          "systems": [
+            "Interior"
+          ],
+          "disciplines": [
+            "Architecture"
+          ]
+        },
+        "Technical/Pipes": {
+          "label": "Heating pipes",
+          "label_he": "צנרת חימום",
+          "article": "floor-slabs",
+          "systems": [
+            "Technical"
+          ],
+          "disciplines": [
+            "Plumbing"
+          ]
         }
       }
     },
