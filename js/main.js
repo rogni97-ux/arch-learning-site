@@ -757,6 +757,27 @@ function updateLod() {
 const openGroups = new Set();
 const groupId = term => `${cur.id}|${browseBy}|${term}`;
 
+// Versions of the same detail built differently (aluminium / stone facade):
+// models that share a 'variant' group in content/models.json get a switch
+// under the sidebar title. The selected part stays selected if the other
+// version has it too, and the camera keeps its direction.
+function buildVariantSwitch() {
+  const box = document.getElementById('variant-switch');
+  const v = MODELS[cur.id].variant;
+  const ids = v ? Object.keys(MODELS).filter(id => MODELS[id].variant?.group === v.group) : [];
+  box.hidden = ids.length < 2;
+  if (box.hidden) return box.replaceChildren();
+  const caption = L(settings.variants?.[v.group] ?? {});
+  box.setAttribute('aria-label', caption);
+  box.innerHTML = (caption ? `<span>${esc(caption)}</span>` : '') + ids.map(id =>
+    `<button type="button" data-id="${id}" aria-pressed="${id === cur.id}">${esc(L(MODELS[id].variant))}</button>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.id === cur.id) return;
+    const keep = selected && MODELS[b.dataset.id].layers[selected] ? '/' + selected : '';
+    location.hash = '#/' + b.dataset.id + keep;
+  });
+}
+
 function buildSidebar() {
   // Rail: one icon per scale. A scale with several models opens a menu.
   const curLevel = MODELS[cur.id].level;
@@ -776,6 +797,7 @@ function buildSidebar() {
     TAX_IDS.map(x => ({ id: x, label: L(TAX[x]), iconName: TAX[x].icon })), browseBy, setBrowseBy);
   document.getElementById('side-title').textContent = L(cur.cfg);
   document.getElementById('side-sub').textContent = tr('groupedBy', L(TAX[browseBy]).toLowerCase());
+  buildVariantSwitch();
 
   // The list: one folding group per term that has parts in this model.
   // A part with two systems appears under both groups.
@@ -1125,7 +1147,7 @@ function updateFrustum(fa = freeArea()) {
   const x = `${(L + R) / 2}px`;
   if (x !== barsX) {
     barsX = x;
-    toolbar.style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = x;
+    toolbar.style.left = document.getElementById('variant-switch').style.left = document.getElementById('legend').style.left = sectionBar.style.left = doodle.bar.style.left = x;
   }
 }
 window.addEventListener('resize', resize);
