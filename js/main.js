@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { showArticle, hideArticle } from './articles.js';
 import { initSearch } from './search.js';
 import { icon } from './icons.js';
@@ -111,6 +112,9 @@ const PALETTE = [0x3f7fbf, 0x2e9b78, 0xb56f9a, 0xc9b84a, 0x58a6c9, 0x8d76c4, 0x6
 // ---------- 4. Loading a model ----------
 const loaded = {};    // models already downloaded, by ID (switching back is instant)
 const gltfLoader = new GLTFLoader();
+// Models may be Draco-compressed (smaller download). The decoder is stored
+// with the site and only fetched the first time such a model is opened.
+gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath(new URL('./vendor/addons/libs/draco/gltf/', import.meta.url).href));
 
 async function loadModel(id) {
   if (loaded[id]) return loaded[id];
