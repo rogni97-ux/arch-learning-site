@@ -22,6 +22,7 @@ const PATHS = {
   xray:       '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/>',
   globe:      '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
   section:    '<path d="M4 15l8-4 8 4-8 4z"/><path d="M4 9l8-4 8 4" stroke-dasharray="2 2"/><path d="M2 12h20"/>',
+  fill:       '<rect x="4" y="4" width="16" height="16"/><path d="M4 12l8-8M4 20L20 4M12 20l8-8"/>',
   flip:       '<path d="M7 4v16M17 4v16M7 8h10M14 5l3 3-3 3"/>',
   tower:      '<path d="M8 21V3h8v18M5 21h14M10.5 6h3M10.5 9.5h3M10.5 13h3M10.5 16.5h3"/>',
   house:      '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',

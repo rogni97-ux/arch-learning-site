@@ -15,7 +15,7 @@ import { icon } from './icons.js';
 import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
-import { createInk, inkIds, outlineOnly, addHatch, setHatch, hatchCss } from './ink.js';
+import { createInk, inkIds, outlineOnly } from './ink.js';
 import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
@@ -33,10 +33,11 @@ const COLORS = {
   selected:   0x10069f,  // deep blue, rgb(16, 6, 159): the one colour, for what is selected
   hover:      0x9d98d9,  // light blue: the part under the mouse
   faded:      0xb4b4b4,  // lines while the section cut is on, so the cut stands out
+  onSelected: 0xffffff,  // inner lines of a selected (blue) object
 };
-const HATCH = {          // gap between hatch lines, in screen pixels (0 = plain white)
-  groups:   [4, 8, 0, 12, 6, 16, 3, 10], // "Colour by group": each group its own hatch
-};
+// "Colour by system / discipline": each group gets its own solid colour,
+// in this order. A "color" in taxonomies.json is ignored.
+const PALETTE = [0x3f7fbf, 0x2e9b78, 0xb56f9a, 0xc9b84a, 0x58a6c9, 0x8d76c4, 0x6fae6a, 0x9a9a9a];
 const INK_WIDTH = 4.5;   // CSS pixels: the thick outline where the model meets the background
 const INK_INNER = 1;     // CSS pixels: the outline between two objects
 const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
@@ -238,7 +239,7 @@ async function loadModel(id) {
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
     // Two materials each: [0] the layer, [1] the clicked element (see paint()).
     const surfaceMat = () => {
-      const m = addHatch((isGlass ? glassMaterial : baseMaterial).clone());
+      const m = (isGlass ? glassMaterial : baseMaterial).clone();
       // Push surfaces back a hair so the edge lines draw cleanly on top.
       m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
       return m;
@@ -360,10 +361,10 @@ const termsOf = (key, tax) => cur.cfg.layers[key]?.[tax] ?? [];
 const keysIn = (tax, term) => new Set(Object.keys(cur.parts).filter(k => termsOf(k, tax).includes(term)));
 const termLabel = (tax, term) => L(TAX[tax]?.terms[term]) || term;
 function labelOf(key) { return L(cur.cfg.layers[key]) || key; }
-// "Colour by group" in black and white: each group gets its own hatch (see
-// HATCH.groups). A "color" in taxonomies.json is ignored.
-const termHatch = (tax, term) => HATCH.groups[Object.keys(TAX[tax].terms).indexOf(term) % HATCH.groups.length];
-const partHatch = key => { const t = termsOf(key, browseBy)[0]; return t ? termHatch(browseBy, t) : 0; };
+// "Colour by group": each group gets the next solid colour in PALETTE.
+const termColor = (tax, term) => PALETTE[Object.keys(TAX[tax].terms).indexOf(term) % PALETTE.length];
+const partColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
+const hex = c => '#' + c.toString(16).padStart(6, '0');
 function boxOf(keys) {
   const b = new THREE.Box3();
   keys.forEach(k => b.union(cur.parts[k].box));
@@ -529,13 +530,15 @@ function paint() {
     for (const m of [...p.meshes, ...p.lines]) {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
-        if (m.isLine) mat.color.setHex(section.on ? COLORS.faded : m.userData.baseColor);
+        // Selected parts are solid deep blue. One object clicked: only that
+        // object (the whole polysurface) turns blue, the rest of its layer stays white.
+        const blue = strong && (!focusEl || i === 1);
+        // Lines: white on a blue object, so its inner edges keep their contrast
+        // (its outline comes from js/ink.js); grey while the section cut is on.
+        if (m.isLine) mat.color.setHex(blue ? COLORS.onSelected : section.on ? COLORS.faded : m.userData.baseColor);
         else {
-          // Selected parts are solid royal blue. One object clicked: only that
-          // object (the whole polysurface) turns blue, the rest of its layer stays white.
-          const blue = strong && (!focusEl || i === 1);
-          mat.color.setHex(blue ? COLORS.selected : isHover ? COLORS.hover : m.userData.baseColor);
-          setHatch(mat, strong || isHover || !colourMode ? 0 : partHatch(key), renderer.getPixelRatio());
+          const base = colourMode ? partColor(key) ?? m.userData.baseColor : m.userData.baseColor;
+          mat.color.setHex(blue ? COLORS.selected : isHover ? COLORS.hover : base);
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;
@@ -848,7 +851,7 @@ function buildSidebar() {
       (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
         : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
       `<span class="count">${g.keys.length}</span>`;
-    if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hatchCss(termHatch(browseBy, g.term))}"></i>`);
+    if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hex(termColor(browseBy, g.term))}"></i>`);
     // Clicking anywhere on the row except the name folds the group.
     head.onclick = e => { if (!e.target.closest('a')) toggleGroup(div, g.term); };
     // View mode on hover: isolate every part of this group in the model.
@@ -998,6 +1001,10 @@ cutPos.oninput = () => { section.setPosition(cutPos.value / 1000); scheduleLabel
 const cutFlip = document.getElementById('cut-flip');
 cutFlip.innerHTML = `${icon('flip')}<span>${tr('cutFlip')}</span>`;
 cutFlip.onclick = () => { section.flip(); scheduleLabels(); };
+const cutFill = document.getElementById('cut-fill');
+cutFill.innerHTML = `${icon('fill')}<span>${tr('cutFill')}</span>`;
+cutFill.onclick = () => { section.setFill(!section.fill); save('cutFill', section.fill); updateToolbar(); invalidate(); };
+section.setFill(saved('cutFill', true));
 
 // Button states, the colour legend, and colour dots next to the group titles.
 function updateToolbar() {
@@ -1015,11 +1022,13 @@ function updateToolbar() {
   doodleBtn.classList.toggle('on', doodle.on);
   doodleBtn.setAttribute('aria-pressed', doodle.on);
   document.body.classList.toggle('section-on', section.on);
+  cutFill.classList.toggle('on', section.fill);
+  cutFill.setAttribute('aria-pressed', section.fill);
   cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
   const legend = document.getElementById('legend');
   if (!colourMode || !cur) { legend.hidden = true; return; }
   const used = Object.keys(TAX[browseBy].terms).filter(t => Object.keys(cur.parts).some(k => termsOf(k, browseBy)[0] === t));
-  legend.innerHTML = used.map(t => `<span><i style="background:${hatchCss(termHatch(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
+  legend.innerHTML = used.map(t => `<span><i style="background:${hex(termColor(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
   legend.hidden = !used.length;
 }
 

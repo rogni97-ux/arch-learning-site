@@ -3,7 +3,7 @@
 //
 //  For lecturers: switch on "Draw" in the bottom bar, sketch over the model
 //  with a finger, pen or mouse, and save the result as a PNG.
-//  While drawing, the model is dimmed to 50% so the strokes stand out, and
+//  While drawing, the model stays fully visible under the strokes, and
 //  the model cannot be turned (the drawing would no longer match it).
 //  Leaving draw mode clears the drawing.
 //
@@ -12,10 +12,9 @@
 import { icon } from './icons.js';
 import { t } from './i18n.js';
 
-// Bright shades, so each one stands out on the dimmed dark model.
-const PEN_COLOURS = [['black', '#111111'], ['grey', '#8a8a8a'], ['white', '#ffffff']]; // black and white, like the rest of the site
+// Black, grey and the site's selection blue: each one shows on the white model.
+const PEN_COLOURS = [['black', '#111111'], ['grey', '#8a8a8a'], ['blue', '#10069f']];
 const PEN_WIDTH = 2;            // in screen pixels
-const DIM = 0.45;               // how much the model fades (under a white wash) while drawing
 
 /**
  * @param {object} o
@@ -28,7 +27,6 @@ export function initDoodle({ glCanvas, render, onChange }) {
   const layer = document.createElement('canvas');
   layer.id = 'doodle';
   layer.hidden = true;
-  layer.style.setProperty('--dim', DIM);
   document.body.append(layer);
   const ctx = layer.getContext('2d');
 
@@ -136,7 +134,7 @@ export function initDoodle({ glCanvas, render, onChange }) {
   document.body.append(bar);
   function updateBar() { undoBtn.disabled = clearBtn.disabled = strokes.length === 0; }
 
-  // ---------- save: model (dimmed) + drawing, as a PNG ----------
+  // ---------- save: model + drawing, as a PNG ----------
   function save() {
     const out = document.createElement('canvas');
     out.width = layer.width;
@@ -144,8 +142,6 @@ export function initDoodle({ glCanvas, render, onChange }) {
     const c = out.getContext('2d');
     render(); // the 3D canvas only holds its picture until the next frame, so draw it now and copy it at once
     c.drawImage(glCanvas, 0, 0, out.width, out.height);
-    c.fillStyle = `rgba(255, 255, 255, ${DIM})`;
-    c.fillRect(0, 0, out.width, out.height);
     c.drawImage(layer, 0, 0);
     out.toBlob(blob => {
       const a = document.createElement('a');
