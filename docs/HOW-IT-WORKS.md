@@ -98,12 +98,12 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
   `#/building/disciplines/Fire-safety` (a group). Older short links like
   `#/Envelope/Windows` and `#/Construction` still work.
 - **The address drives everything:** when the address changes, the program
-  hatches that part, makes all others almost transparent ("ghost"),
+  colours that part royal blue, makes all others almost transparent ("ghost"),
   moves the camera to frame it, and loads the article.
 - **Zoom to element:** clicking a part in 3D zooms smoothly to the element
   you clicked (one window, one balcony). Choosing from the sidebar list shows
   the whole layer instead. Only the clicked object (the whole
-  polysurface) is hatched; the rest of its layer stays white (`HATCH` in `js/main.js`). Closing
+  polysurface) turns royal blue; the rest of its layer stays white (`HATCH` in `js/main.js`). Closing
   the article zooms back out. You can tune
   how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
