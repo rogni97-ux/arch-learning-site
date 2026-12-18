@@ -13,9 +13,9 @@ import { icon } from './icons.js';
 import { t } from './i18n.js';
 
 // Bright shades, so each one stands out on the dimmed dark model.
-const PEN_COLOURS = [['yellow', '#ffe14d'], ['red', '#ff3b30'], ['blue', '#3d9bff']];
+const PEN_COLOURS = [['black', '#111111'], ['grey', '#8a8a8a'], ['white', '#ffffff']]; // black and white, like the rest of the site
 const PEN_WIDTH = 2;            // in screen pixels
-const DIM = 0.5;                // how much darker the model gets while drawing
+const DIM = 0.45;               // how much the model fades (under a white wash) while drawing
 
 /**
  * @param {object} o
@@ -144,7 +144,7 @@ export function initDoodle({ glCanvas, render, onChange }) {
     const c = out.getContext('2d');
     render(); // the 3D canvas only holds its picture until the next frame, so draw it now and copy it at once
     c.drawImage(glCanvas, 0, 0, out.width, out.height);
-    c.fillStyle = `rgba(0, 0, 0, ${DIM})`;
+    c.fillStyle = `rgba(255, 255, 255, ${DIM})`;
     c.fillRect(0, 0, out.width, out.height);
     c.drawImage(layer, 0, 0);
     out.toBlob(blob => {

@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createInk, inkIds, outlineOnly } from './ink.js';
 
 // Exporters often compress models: Draco or Meshopt for the geometry
 // (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
@@ -72,17 +73,19 @@ export function modelErrorKey(err) {
   return 'errUnknown';
 }
 
+// Black and white, like an architectural drawing (same look as js/main.js).
 const COLORS = {
-  background: 0x15171a,
-  model: 0x3a3e44,     // dark "clay"
-  marked: 0x4d5a66,    // layers that have content for students (a little bluer)
-  glass: 0x22303a,
-  edges: 0x6b7078,
-  hover: 0xff9a3c,
-  selected: 0xff7a00,
+  background: 0xffffff,
+  model: 0xffffff,     // white surfaces
+  marked: 0xf0f0f0,    // layers that have content for students (a faint grey)
+  glass: 0xe9eef0,
+  edges: 0x111111,     // thin black lines on sharp edges
+  hover: 0xdcdcdc,
+  selected: 0x9a9a9a,
 };
 const GHOST = 0.1;        // how visible the rest stays when a layer is selected
 const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
+const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
 const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize();
 
 // "Walls_1" (three.js makes duplicate names unique) -> "Walls"; "Stone_cladding" -> "Stone cladding"
@@ -96,8 +99,9 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.4));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  const ink = createInk(renderer); // thick outline around every object
   sun.position.set(1, 2, 1.5);
   scene.add(sun);
 
@@ -154,10 +158,14 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       if (k === 1) anim = null;
     }
     controls.update();
-    if (dirty > 0) { renderer.render(scene, camera); dirty--; }
+    if (dirty > 0) { draw(); dirty--; }
     frameId = requestAnimationFrame(step);
   }
   let frameId = requestAnimationFrame(step);
+  function draw() {
+    renderer.render(scene, camera);
+    ink.draw(scene, camera, Object.values(parts).map(p => p.mesh).filter(m => m.visible && !m.material.transparent));
+  }
 
   // ---------- Loading and finding the layers ----------
   async function load(buffer) {
@@ -214,7 +222,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       const short = path.slice(common);
       const isGlass = list.filter(m => [m.material].flat().some(mt => mt?.transparent || /glass|glaz/i.test(mt?.name))).length > list.length / 2
         || /glass|glaz|window pane/i.test(short.at(-1));
-      parts[key] = buildLayer(key, list, isGlass);
+      parts[key] = buildLayer(key, list, isGlass, modelBox.getSize(new THREE.Vector3()).length() * 0.015);
       layers.push({ key, name: prettyName(short.at(-1)), group: short.slice(0, -1).map(prettyName).join(' / '), count: list.length });
     }
     selected = hovered = null; hidden = new Set(); marked = new Set();
@@ -225,11 +233,19 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
 
   // Each layer becomes ONE surface mesh and ONE outline (fast, even with
   // thousands of small surfaces from CAD).
-  function buildLayer(key, list, isGlass) {
+  // tiny: objects smaller than this share one outline number per layer (gravel, screws…).
+  function buildLayer(key, list, isGlass, tiny) {
     const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
-    const pos = [], nrm = [], edge = [];
+    const pos = [], nrm = [], ids = [], edge = [];
     const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
-    for (const m of list) {
+    const firstId = inkIds(list.length + 1); // each object of the file gets its own thick outline
+    const objBox = new THREE.Box3(), size = new THREE.Vector3();
+    for (const [n, m] of list.entries()) {
+      // (Not setFromObject: the object is already out of the tree, and that would reset its position.)
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const small = objBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size).length() < tiny;
+      const dense = (m.geometry.index ?? m.geometry.attributes.position).count / 3 > DENSE_TRIANGLES;
+      const id = dense ? outlineOnly(firstId + n) : small ? firstId + list.length : firstId + n;
       mat.multiplyMatrices(toRoot, m.matrixWorld);
       nmat.getNormalMatrix(mat);
       let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
@@ -238,17 +254,22 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       for (let i = 0; i < P.count; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z);
         v.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize(); nrm.push(v.x, v.y, v.z);
+        ids.push(id);
       }
+      // A very dense object (52,000 triangles of gravel) would turn solid black
+      // with an edge line on every face: it only gets its thick outline (ink.js).
+      if (P.count / 3 > DENSE_TRIANGLES) continue;
       const E = new THREE.EdgesGeometry(m.geometry, EDGE_ANGLE).attributes.position;
       for (let i = 0; i < E.count; i++) { v.fromBufferAttribute(E, i).applyMatrix4(mat); edge.push(v.x, v.y, v.z); }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('inkId', new THREE.Float32BufferAttribute(ids, 1));
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
     const surf = new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
-      roughness: isGlass ? 0.2 : 0.85, metalness: isGlass ? 0.3 : 0, side: THREE.DoubleSide,
+      roughness: 1, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const mesh = new THREE.Mesh(geo, surf);
     mesh.userData = { key, isGlass };
@@ -272,7 +293,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       m.color.setHex(key === selected ? COLORS.selected : key === hovered ? COLORS.hover : base);
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
-      p.lines.material.color.setHex(key === selected ? 0xffc48a : COLORS.edges);
+      p.lines.material.color.setHex(COLORS.edges);
     }
     invalidate();
   }
@@ -335,7 +356,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       for (const [k, p] of Object.entries(parts)) if (!hidden.has(k)) all.union(p.box);
       frameBox(all);
     },
-    snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.8); },
+    snapshot() { draw(); return renderer.domElement.toDataURL('image/jpeg', 0.8); },
     // Stop drawing and give the 3D context back (when leaving the page view).
     dispose() {
       cancelAnimationFrame(frameId);
@@ -343,6 +364,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       controls.dispose();
       if (root) disposeTree(root);
       root = null; parts = {};
+      ink.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

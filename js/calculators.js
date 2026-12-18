@@ -65,7 +65,7 @@ const TXT = {
 };
 const T = () => TXT[lang] ?? TXT.en;
 
-const ORANGE = '#ff7a00', INK = '#202122', MUTED = '#54595d', FILL = '#d9dde2';
+const ORANGE = '#111', INK = '#111', MUTED = '#5c5c5c', FILL = '#e4e4e4'; // black and white (ORANGE kept as the name of the highlight)
 const round = (v, d = 1) => (Number.isFinite(v) ? +v.toFixed(d) : 0);
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toLocaleString(lang === 'he' ? 'he-IL' : 'en-GB', { maximumFractionDigits: d }) : '–');
 
@@ -142,7 +142,7 @@ function rampCalc(el) {
     const sx = (W - pad * 2) / Math.max(run, 0.01);
     const sy = Math.min(sx, (H - pad * 2) / Math.max(rise / 100, 0.01));
     const x0 = pad, y0 = H - pad, x1 = x0 + run * sx, y1 = y0 - (rise / 100) * sy;
-    const colour = slope <= 100 / 12 ? ORANGE : '#c0392b';
+    const colour = slope <= 100 / 12 ? ORANGE : '#8a8a8a';
     f.draw(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t.slope} ${fmt(slope)}%">
       <path d="M${x0} ${y0} L${x1} ${y0} L${x1} ${y1} Z" fill="${FILL}" stroke="${INK}"/>
       <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${colour}" stroke-width="4"/>
@@ -229,12 +229,12 @@ function drainageCalc(el) {
     const sx = (W - pad * 2) / Math.max(dist, 0.1), sy = 70 / Math.max(end, start, 1);
     const xa = pad, xb = pad + dist * sx;
     f.draw(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${fmt(start)} → ${fmt(end)} ${t.cm}">
-      <rect x="${xa - 10}" y="${slabY}" width="${xb - xa + 20}" height="18" fill="#c8ccd1" stroke="${INK}"/>
-      <path d="M${xa} ${slabY} L${xa} ${slabY - start * sy} L${xb} ${slabY - end * sy} L${xb} ${slabY} Z" fill="#e9dcc0" stroke="${INK}"/>
+      <rect x="${xa - 10}" y="${slabY}" width="${xb - xa + 20}" height="18" fill="#e4e4e4" stroke="${INK}"/>
+      <path d="M${xa} ${slabY} L${xa} ${slabY - start * sy} L${xb} ${slabY - end * sy} L${xb} ${slabY} Z" fill="#f4f4f4" stroke="${INK}"/>
       <rect x="${xa - 8}" y="${slabY - start * sy - 4}" width="16" height="${start * sy + 22}" fill="${ORANGE}"/>
-      <path d="M${xb - 30} ${slabY - end * sy - 14} L${xa + 40} ${slabY - start * sy - 14}" stroke="#3366cc" stroke-width="2" marker-end="url(#arr)"/>
-      <defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3366cc"/></marker></defs>
-      ${svgText((xa + xb) / 2, slabY - (start + end) / 2 * sy - 22, t.water, 'text-anchor="middle" fill="#3366cc"')}
+      <path d="M${xb - 30} ${slabY - end * sy - 14} L${xa + 40} ${slabY - start * sy - 14}" stroke="#111" stroke-width="2" marker-end="url(#arr)"/>
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111"/></marker></defs>
+      ${svgText((xa + xb) / 2, slabY - (start + end) / 2 * sy - 22, t.water, 'text-anchor="middle" fill="#111"')}
       ${svgText(xa, slabY + 36, `${t.drain} · ${fmt(start)} ${t.cm}`, `fill="${ORANGE}"`)}
       ${svgText(xb, slabY + 36, `${fmt(end)} ${t.cm}`, 'text-anchor="end"')}
       ${svgText((xa + xb) / 2, slabY + 36, `${fmt(dist, 2)} ${t.m} · ${fmt(slope)}%`, `text-anchor="middle" fill="${MUTED}"`)}
@@ -300,7 +300,7 @@ function beamCalc(el) {
     const sx = (W - pad * 2 - secW - 20) / L;     // px per metre
     const hd = Math.max(3, (h / 100) * sx);        // depth in px, same scale
     const x0 = pad, x1 = pad + L * sx, y0 = 70;
-    const col = material === 'concrete' ? '#c8ccd1' : '#7d8794';
+    const col = material === 'concrete' ? '#e4e4e4' : '#8a8a8a';
     // Cross-section, drawn larger (its own scale) so the shape reads.
     const cs = Math.min(70 / h, 70 / Math.max(w, 1)) * 1;
     const ch = h * cs, cw = (material === 'concrete' ? w : w) * cs;
