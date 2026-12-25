@@ -21,7 +21,7 @@ files to the visitor's browser, and the browser does all the work.
 ## 2. The three languages, in one line each
 
 - **HTML** (`explore.html`) — *what* is on the page: a 3D area, a sidebar, an article panel.
-- **CSS** (`css/style.css`) — *how it looks*: colours, fonts, the panel sliding in.
+- **CSS** (`css/base.css` for every page, `css/explore.css` for the 3D page) — *how it looks*: colours, fonts, the panel sliding in.
 - **JavaScript** (`js/*.js`) — *what it does*: loads the model, reacts to the mouse.
 
 ## 3. From your 3D file to a clickable part
@@ -78,7 +78,7 @@ building is a placeholder made of plain boxes by
 `tools/make_placeholder_models.py` (`"placeholder": true`); replace them with
 real models when ready.
 All models get the same outline edges, drawn automatically where faces meet at a
-sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidden.
+sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are hidden.
 
 ## 4. Hover, select, isolate
 
@@ -103,7 +103,7 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
 - **Zoom to element:** clicking a part in 3D zooms smoothly to the element
   you clicked (one window, one balcony). Choosing from the sidebar list shows
   the whole layer instead. Only the clicked object (the whole
-  polysurface) turns deep blue (rgb 16, 6, 159); the rest of its layer stays white (`HATCH` in `js/main.js`). Closing
+  polysurface) turns deep blue (rgb 16, 6, 159); the rest of its layer stays white (`COLORS` in `js/model-kit.js`). Closing
   the article zooms back out. You can tune
   how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
@@ -130,8 +130,10 @@ sharp angle (`EDGE_ANGLE` in `js/main.js`); lines exported with a model are hidd
 - **Labels:** up to eight name tags pinned to visible points of the parts on
   screen (all parts, or the selected group). Click a tag to open the part.
 - **Links in articles that point at the model** (e.g. `[load-bearing walls](#/Construction/Walls)`)
-  get a small ◆ and a dashed underline; hovering one highlights that part.
+  get a small ● and a dashed underline; hovering one highlights that part.
 - **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
+- **Previous / next part** at the end of each article walks through the model in
+  the order of the parts list.
 - While an article is open the parts list folds away so the model has room;
   the list button in the rail brings it back. The model is centred in the space
   left free between the panels.
@@ -208,7 +210,7 @@ announce a course before it is written, add it with `"status": "coming-soon"`,
 
 The view uses an **orthographic camera**: parallel projection, no vanishing
 points, like an axonometric drawing. The start direction is set by `ISO_DIR`
-in `js/main.js`. The model is centred in whatever part of the screen the
+in `js/model-kit.js`. The model is centred in whatever part of the screen the
 article panel does not cover.
 
 ## 6. Writing an article
@@ -238,15 +240,17 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
 
 - The site is black and white, like an architectural drawing; the one colour
   is the deep blue of a selection. Model and highlights: the `COLORS` block at
-  the top of `js/main.js`. "Colour by system" uses the solid colours in
-  `PALETTE` just below it.
+  the top of `js/model-kit.js`. "Colour by system" uses the solid colours in
+  `PALETTE` in `js/main.js`.
+- The grey behind the 3D models: `--view-bg` at the top of `css/base.css`.
+- How fast buttons move: `--quick`, `--smooth` and `--ease` in the same place.
 - Thick outlines around every object: `js/ink.js`; their widths are `INK_WIDTH`
-  (against the background) and `INK_INNER` (between objects) in `js/main.js`. Thin lines on sharp edges: `EDGE_ANGLE`.
+  (against the background) and `INK_INNER` (between objects) in `js/main.js`. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
 - Labels beside the model with leader lines: section 11 of `js/main.js`.
 - Fonts: Assistant (text) and Heebo (titles, labels), both for English and
   Hebrew, stored in `fonts/` and loaded by `css/fonts.css`.
-- How see-through the other parts become: `GHOST_OPACITY` in the same file.
-- Page colours, fonts, panel width: the `:root` block at the top of `css/style.css`.
+- How see-through the other parts become: `GHOST_OPACITY` in `js/main.js`.
+- Page colours and fonts: the `:root` block at the top of `css/base.css`; panel width: `css/explore.css`.
 
 ## 8. Publishing
 

@@ -7,18 +7,24 @@
   <!-- Old links to a part of the model (index.html#/building/...) now live in
        explore.html: send them there before anything else loads. -->
   <script>if (location.hash.startsWith('#/')) location.replace('explore.html' + location.hash);</script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/courses.css">
   <link rel="stylesheet" href="css/studio.css">
+  <!-- Download the page's modules at once instead of one after another -->
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/i18n.js">
+  <link rel="modulepreload" href="js/i18n-studio.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/lesson-store.js">
+  <!-- The top bar and language are in place before the page is first drawn -->
+  <script type="module" blocking="render" src="js/page.js"></script>
 </head>
 <!-- The start page. Main door: the lesson studio for lecturers (and the
      lesson page for their students). Courses and Explore come second.
      Texts come from js/i18n.js (data-i18n="key"). -->
 <body class="page landing">
-  <header class="topbar">
-    <a class="brand" href="./"><span class="mark">BA</span><span data-i18n="brand">Building Anatomy</span></a>
-    <button id="lang" class="topbar-btn" type="button"></button>
-  </header>
+  <header class="topbar" data-page="home"></header>
 
   <main class="hero">
     <p class="eyebrow" data-i18n="landingEyebrow"></p>
@@ -38,7 +44,7 @@
         <span class="door-arrow" data-icon="arrow"></span>
       </a>
       <a class="door" href="lesson.html">
-        <span class="door-icon" data-icon="cap"></span>
+        <span class="door-icon" data-icon="play"></span>
         <span class="door-body">
           <span class="door-title" data-i18n="goLesson">Open a lesson</span>
           <span class="door-text" data-i18n="goLessonText"></span>
@@ -57,7 +63,7 @@
     <p class="also-title" id="also" data-i18n="alsoHere">Or use our own material</p>
     <nav class="side-doors" aria-labelledby="also">
       <a class="side-door" href="courses.html">
-        <span data-icon="book"></span>
+        <span data-icon="cap"></span>
         <span><b data-i18n="goCourses">Courses</b><small data-i18n="goCoursesShort"></small><small class="door-meta" id="courses-meta"></small></span>
       </a>
       <a class="side-door" href="explore.html">

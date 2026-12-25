@@ -46,9 +46,14 @@ content/library.json    the site's articles a lecturer can attach to a layer
 explore.html            the 3D viewer and articles (old index.html#/... links redirect here)
 courses.html            course list, course overview and units (js/courses.js)
 content/courses.json    the courses, their units and check questions
-css/style.css           colours, fonts, layout
+css/base.css            colours, fonts, buttons and their movement, top bar, articles (every page)
+css/explore.css         the 3D explorer; css/courses.css: text pages; css/studio.css: studio and lesson page
+js/page.js              the top bar and language of every page; SITE is the site menu
+js/ui.js                small helpers every page uses
+js/model-kit.js         shared by both 3D viewers: colours, reading files, merging layers, finding what is clicked
+js/ink.js               the thick outlines
 js/main.js              the 3D viewer (load model, hover, click, isolate)
-js/articles.js          loads a Markdown article into the side panel
+js/articles.js          loads and shows Markdown articles (all pages)
 js/icons.js             the small line icons in the sidebar
 js/viewcube.js          the camera cube in the corner
 js/section.js           the section cut tool

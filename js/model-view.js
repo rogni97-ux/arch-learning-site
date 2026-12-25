@@ -17,51 +17,9 @@
 // =============================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createInk, inkIds, outlineOnly } from './ink.js';
-
-// Exporters often compress models: Draco or Meshopt for the geometry
-// (SketchUp, Blender, gltf-transform, Sketchfab…) and KTX2 for textures.
-// The decoders are stored with the site in js/vendor/addons/libs/, and are
-// only downloaded when a model actually uses them (see decodersFor below).
-const VENDOR = new URL('./vendor/addons/libs/', import.meta.url).href;
-let draco = null, ktx2 = null, meshopt = null;
-
-// Which glTF extensions does the file use? A .glb starts with a JSON
-// chunk that lists them; a .gltf file is that JSON on its own.
-function extensionsUsed(buffer) {
-  try {
-    const head = new DataView(buffer, 0, Math.min(buffer.byteLength, 20));
-    let json;
-    if (head.byteLength >= 20 && head.getUint32(0, true) === 0x46546c67) { // "glTF"
-      json = new TextDecoder().decode(new Uint8Array(buffer, 20, head.getUint32(12, true)));
-    } else json = new TextDecoder().decode(buffer);
-    return JSON.parse(json).extensionsUsed ?? [];
-  } catch { return []; } // not readable here: let the loader report the problem
-}
-
-// Set up only the decoders this model needs.
-async function decodersFor(loader, buffer, renderer) {
-  const used = extensionsUsed(buffer);
-  if (used.includes('KHR_draco_mesh_compression')) {
-    if (!draco) {
-      const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
-      draco = new DRACOLoader().setDecoderPath(VENDOR + 'draco/gltf/');
-    }
-    loader.setDRACOLoader(draco);
-  }
-  if (used.some(e => e === 'EXT_meshopt_compression' || e === 'KHR_meshopt_compression')) {
-    meshopt ??= (await import('three/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder;
-    loader.setMeshoptDecoder(meshopt);
-  }
-  if (used.includes('KHR_texture_basisu')) {
-    if (!ktx2) {
-      const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
-      ktx2 = new KTX2Loader().setTranscoderPath(VENDOR + 'basis/').detectSupport(renderer);
-    }
-    loader.setKTX2Loader(ktx2);
-  }
-}
+import { createInk } from './ink.js';
+import { COLORS, ISO_DIR, sizeOf, readModel, mergeLayer, surfaceMaterial, lineMaterial, pickElement, oncePerFrame } from './model-kit.js';
+import { reduceMotion } from './ui.js';
 
 // Turn the loader's technical message into something a lecturer can act on.
 // The text keys are in js/i18n-studio.js.
@@ -73,34 +31,20 @@ export function modelErrorKey(err) {
   return 'errUnknown';
 }
 
-// Black and white, like an architectural drawing (same look as js/main.js).
-const COLORS = {
-  background: 0xffffff,
-  model: 0xffffff,     // white surfaces
-  glass: 0xffffff,
-  edges: 0x111111,     // thin black lines on sharp edges
-};
-// Hatching (thin diagonal lines) instead of colour: gap between lines in pixels.
-const SELECTED = 0x10069f; // deep blue, rgb(16, 6, 159): the selected layer
-const HOVER = 0x9d98d9;    // light blue: the layer under the mouse
-const GHOST = 0.1;        // how visible the rest stays when a layer is selected
-const EDGE_ANGLE = 30;    // degrees: sharper edges get an outline
-const DENSE_TRIANGLES = 20000; // objects with more triangles get no thin edge lines
-const ISO_DIR = new THREE.Vector3(1, 0.8, 1).normalize();
+const GHOST = 0.1; // how visible the rest stays when a layer is selected
 
 // "Walls_1" (three.js makes duplicate names unique) -> "Walls"; "Stone_cladding" -> "Stone cladding"
 export const prettyName = n => (n || '').replace(/_\d+$/, '').replace(/_/g, ' ').trim();
 
 export function createModelView(container, { onPick = () => {}, onHover = () => {} } = {}) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLORS.background);
+  scene.background = COLORS.background;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1e5, 1e5);
   // (No preserveDrawingBuffer: snapshot() draws a frame and reads it at once.)
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); // even light: plain white faces, like paper
-  const ink = createInk(renderer, { innerWidth: 1 }); // thick outline around the model, 1 px between objects
+  const ink = createInk(renderer); // thick outline around the model, 1 px between objects
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -110,13 +54,15 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   let dirty = 2;
   const invalidate = () => (dirty = 2);
   controls.addEventListener('change', invalidate);
+  controls.addEventListener('start', () => (anim = null)); // the visitor takes over from a camera move
 
   let root = null;        // the loaded model
-  let parts = {};         // key -> { mesh, lines, box }
+  let parts = {};         // key -> { mesh, lines, elements, box }
   let selected = null, hovered = null;
   let hidden = new Set(), marked = new Set();
   let viewSize = 10;      // how much of the model fits on screen (world units)
   let anim = null;
+  let disposed = false;
   let modelSize = 0;      // diagonal of the loaded model
 
   function resize() {
@@ -141,10 +87,10 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
   function frameBox(box, instant = false) {
     if (!box || box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3()).length() || 1;
+    const size = sizeOf(box) || 1;
     const dir = instant ? ISO_DIR : camera.position.clone().sub(controls.target).normalize();
     const to = { target: center, pos: center.clone().add(dir.multiplyScalar(size * 2)), zoom: 1, size: size * 1.05 };
-    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (instant || reduceMotion()) {
       controls.target.copy(to.target); camera.position.copy(to.pos);
       camera.zoom = 1; viewSize = to.size; resize(); controls.update();
       return;
@@ -173,13 +119,10 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
 
   // ---------- Loading and finding the layers ----------
   async function load(buffer) {
-    const loader = new GLTFLoader();
-    await decodersFor(loader, buffer, renderer);
-    const gltf = await loader.parseAsync(buffer, '');
-    if (!gltf.scene) throw new Error('Unsupported asset: no scene');
+    const gltf = await readModel(buffer, renderer);
+    if (disposed) return [];
     if (root) { scene.remove(root); disposeTree(root); }
     root = gltf.scene;
-    root.updateMatrixWorld(true);
     // Models from CAD are often Z-up and in millimetres; three.js is Y-up.
     // glTF exporters already convert, so nothing to do here.
 
@@ -207,7 +150,7 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       drop.push(o);
     });
     const modelBox = new THREE.Box3().setFromObject(root);
-    modelSize = modelBox.getSize(new THREE.Vector3()).length();
+    modelSize = sizeOf(modelBox);
     drop.forEach(o => o.removeFromParent());
 
     // Paths, without the wrapper groups every layer shares ("01_MODEL/01_Building").
@@ -225,71 +168,35 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       while (used.has(key)) key += '+';
       used.add(key);
       const short = path.slice(common);
-      const isGlass = list.filter(m => [m.material].flat().some(mt => mt?.transparent || /glass|glaz/i.test(mt?.name))).length > list.length / 2
-        || /glass|glaz|window pane/i.test(short.at(-1));
-      parts[key] = buildLayer(key, list, isGlass, assoc, modelBox.getSize(new THREE.Vector3()).length() * 0.015);
+      parts[key] = buildLayer(list, assoc);
       layers.push({ key, name: prettyName(short.at(-1)), group: short.slice(0, -1).map(prettyName).join(' / '), count: list.length });
     }
+    scene.add(root);
     selected = hovered = null; hidden = new Set(); marked = new Set();
     paint();
     frameBox(modelBox, true);
     return layers;
   }
 
-  // Each layer becomes ONE surface mesh and ONE outline (fast, even with
-  // thousands of small surfaces from CAD).
-  // tiny: objects smaller than this share one outline number per layer (gravel, screws…).
-  function buildLayer(key, list, isGlass, assoc, tiny) {
-    const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
-    const pos = [], nrm = [], ids = [], edge = [];
-    const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nmat = new THREE.Matrix3();
-    // Each object of the file (a polysurface, whose faces three.js keeps as
-    // separate meshes in one group) gets its own thick outline.
-    const objectOf = m => (m.parent && assoc.get(m.parent)?.meshes !== undefined ? m.parent : m);
-    const objects = [...new Set(list.map(objectOf))];
-    const firstId = inkIds(objects.length + 1);
-    const objBox = new THREE.Box3(), size = new THREE.Vector3();
+  // Each layer becomes one surface and one set of lines (js/model-kit.js).
+  // Each object of the file (a polysurface, whose faces three.js keeps as
+  // separate meshes in one group) gets its own thick outline.
+  function buildLayer(list, assoc) {
+    const objects = new Map();
     for (const m of list) {
-      const n = objects.indexOf(objectOf(m));
-      // (Not setFromObject: the object is already out of the tree, and that would reset its position.)
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      const small = objBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size).length() < tiny;
-      const dense = (m.geometry.index ?? m.geometry.attributes.position).count / 3 > DENSE_TRIANGLES;
-      const id = dense ? outlineOnly(firstId + n) : small ? firstId + objects.length : firstId + n;
-      mat.multiplyMatrices(toRoot, m.matrixWorld);
-      nmat.getNormalMatrix(mat);
-      let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
-      if (!g.attributes.normal) { g = g === m.geometry ? g.clone() : g; g.computeVertexNormals(); }
-      const P = g.attributes.position, N = g.attributes.normal;
-      for (let i = 0; i < P.count; i++) {
-        v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z);
-        v.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize(); nrm.push(v.x, v.y, v.z);
-        ids.push(id);
-      }
-      // A very dense object (52,000 triangles of gravel) would turn solid black
-      // with an edge line on every face: it only gets its thick outline (ink.js).
-      if (P.count / 3 > DENSE_TRIANGLES) continue;
-      const E = new THREE.EdgesGeometry(m.geometry, EDGE_ANGLE).attributes.position;
-      for (let i = 0; i < E.count; i++) { v.fromBufferAttribute(E, i).applyMatrix4(mat); edge.push(v.x, v.y, v.z); }
+      const obj = m.parent && assoc.get(m.parent)?.meshes !== undefined ? m.parent : m;
+      if (!objects.has(obj)) objects.set(obj, []);
+      objects.get(obj).push(m);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    geo.setAttribute('inkId', new THREE.Float32BufferAttribute(ids, 1));
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
-    const surf = (new THREE.MeshStandardMaterial({ color: isGlass ? COLORS.glass : COLORS.model,
-      roughness: 1, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-    const mesh = new THREE.Mesh(geo, surf);
-    mesh.userData = { key, isGlass };
-    const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: COLORS.edges }));
-    lines.raycast = () => {};
-    root.add(mesh, lines);
-    if (!root.parent) scene.add(root);
-    geo.computeBoundingBox();
-    const box = geo.boundingBox.clone().applyMatrix4(root.matrixWorld);
-    return { mesh, lines, box };
+    const { surface, lines, elements } = mergeLayer([...objects.values()], modelSize);
+    const part = {
+      mesh: new THREE.Mesh(surface, surfaceMaterial({ side: THREE.DoubleSide })),
+      lines: new THREE.LineSegments(lines, lineMaterial()),
+      elements,
+      box: elements.reduce((b, e) => b.union(e.box), new THREE.Box3()),
+    };
+    root.add(part.mesh, part.lines);
+    return part;
   }
 
   // ---------- Colours: selected, hovered, ghosted, hidden ----------
@@ -299,10 +206,11 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       p.mesh.visible = p.lines.visible = !isHidden;
       const ghost = selected && key !== selected;
       const m = p.mesh.material;
-      m.color.setHex(key === selected ? SELECTED : key === hovered ? HOVER : p.mesh.userData.isGlass ? COLORS.glass : COLORS.model);
+      m.color.setHex(key === selected ? COLORS.selected : key === hovered ? COLORS.hover : marked.has(key) ? COLORS.marked : COLORS.model);
+      if (m.transparent !== !!ghost) m.needsUpdate = p.lines.material.needsUpdate = true;
       m.transparent = !!ghost; m.opacity = ghost ? GHOST : 1; m.depthWrite = !ghost;
       p.lines.material.transparent = !!ghost; p.lines.material.opacity = ghost ? GHOST : 1;
-      p.lines.material.color.setHex(key === selected ? 0xffffff : COLORS.edges); // white inner lines on blue
+      p.lines.material.color.setHex(key === selected ? COLORS.onSelected : COLORS.edges); // white inner lines on blue
     }
     invalidate();
   }
@@ -315,10 +223,10 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(Object.values(parts).map(p => p.mesh).filter(m => m.visible), false);
+    const shown = Object.entries(parts).filter(([, p]) => p.mesh.visible);
+    const pick = list => pickElement(ray.ray, list, { bothSides: true })?.key ?? null;
     // While a layer is selected the others are see-through: click through them.
-    const solid = hits.find(h => !selected || h.object.userData.key === selected);
-    return (solid ?? hits[0])?.object.userData.key ?? null;
+    return (selected && pick(shown.filter(([k]) => k === selected))) || pick(shown);
   }
   let down = null;
   const el = renderer.domElement;
@@ -328,22 +236,15 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     down = null;
     onPick(pickAt(e));
   });
-  // Hover: at most one ray test per frame, however fast the mouse moves.
-  let lastMove = null, hoverQueued = false;
-  el.addEventListener('pointermove', e => {
-    if (e.buttons || e.pointerType === 'touch') return;
-    lastMove = e;
-    if (hoverQueued) return;
-    hoverQueued = true;
-    requestAnimationFrame(() => {
-      hoverQueued = false;
-      if (!lastMove) return;
-      const ev = lastMove, k = pickAt(ev);
-      if (k !== hovered) { hovered = k; paint(); onHover(k, ev); }
-      else if (k) onHover(k, ev);
-    });
+  // Hover, while no button is pressed (then the model is being turned).
+  const hoverAt = oncePerFrame(e => {
+    const k = pickAt(e);
+    if (k !== hovered) { hovered = k; paint(); }
+    el.style.cursor = k ? 'pointer' : '';
+    onHover(k, e);
   });
-  el.addEventListener('pointerleave', () => { lastMove = null; if (hovered) { hovered = null; paint(); onHover(null); } });
+  el.addEventListener('pointermove', e => { if (!e.buttons && e.pointerType !== 'touch') hoverAt(e); });
+  el.addEventListener('pointerleave', () => { hoverAt.cancel(); if (hovered) { hovered = null; paint(); } onHover(null); });
 
   // Free the GPU memory of a model (its merged surfaces, outlines and materials).
   function disposeTree(obj) {
@@ -365,9 +266,17 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       for (const [k, p] of Object.entries(parts)) if (!hidden.has(k)) all.union(p.box);
       frameBox(all);
     },
-    snapshot() { draw(); return renderer.domElement.toDataURL('image/jpeg', 0.8); },
+    // A small picture of what is on screen now, for the lesson card.
+    snapshot(width = 360) {
+      const src = renderer.domElement, c = document.createElement('canvas');
+      Object.assign(c, { width, height: Math.round(width * src.height / src.width) });
+      draw(); // the 3D canvas only holds its picture until the next frame
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.7);
+    },
     // Stop drawing and give the 3D context back (when leaving the page view).
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       controls.dispose();

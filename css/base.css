@@ -1,0 +1,191 @@
+/* =============================================================
+   base.css — what every page shares: colours, fonts, movement,
+   buttons, the top bar and the look of articles.
+   Tip: the variables below control most of the look.
+   Then: explore.css (the 3D explorer), courses.css (text pages),
+   studio.css (lesson studio and lesson page).
+   ============================================================= */
+:root {
+  /* Black and white, like an architectural drawing: white paper, black ink. */
+  --bg: #fff;
+  --paper: #fff;           /* floating panels and cards */
+  --text: #111;            /* ink */
+  --muted: #5c5c5c;
+  --accent: #111;          /* marks and filled buttons: ink too */
+  --line: #111;            /* frames */
+  --hair: #cfcfcf;         /* thin separators inside panels */
+  --soft: #f0f0f0;         /* table heads, quotes */
+  --tint: rgba(0, 0, 0, .06);        /* hover */
+  --tint-strong: rgba(0, 0, 0, .1);  /* switched on */
+  --select: #10069f;       /* the one colour: what is selected */
+  --view-bg: #d4d4d4;      /* grey behind the 3D models (js/model-kit.js reads it too) */
+  --font-ui: "Assistant", "Heebo", system-ui, sans-serif;   /* text and controls */
+  --font-head: "Heebo", "Assistant", system-ui, sans-serif; /* titles and labels on the model */
+
+  /* Movement: one speed and one curve for all buttons */
+  --quick: .16s;           /* pressing */
+  --smooth: .28s;          /* hovering, opening */
+  --ease: cubic-bezier(.22, .8, .3, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui); }
+button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
+h1, h2, h3 { font-family: var(--font-head); }
+[hidden] { display: none !important; }
+[lang=he] * { letter-spacing: 0 !important; } /* spaced-out letters do not suit Hebrew */
+.icon { flex: none; width: 20px; height: 20px; }
+.muted { color: var(--muted); }
+/* Arrows point the other way in Hebrew */
+[dir=rtl] .icon.flip, [lang=he] .article-body .icon.flip { scale: -1 1; }
+
+/* Keyboard focus: the same clear ring everywhere */
+:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+
+/* ---------- Movement ---------- */
+/* Pages of the site fade into each other */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+
+/* Every control changes colour smoothly and gives a little when pressed.
+   (scale and translate are used on their own, so they never disturb an
+   element's transform.) */
+button, .btn, .topnav a, .rail-group a, .chip, .door, .side-door, .course-card, .link-card, .option, .dropzone,
+.unit-nav a, .outline a, #model-menu a {
+  transition: background-color var(--smooth) var(--ease), background-size var(--smooth) var(--ease),
+    color var(--smooth) var(--ease), border-color var(--smooth) var(--ease), box-shadow var(--smooth) var(--ease),
+    opacity var(--smooth) var(--ease), translate var(--smooth) var(--ease), scale var(--quick) var(--ease); }
+button .icon, a .icon, .door-icon, summary::before { transition: translate var(--smooth) var(--ease), scale var(--smooth) var(--ease),
+  rotate var(--smooth) var(--ease), transform var(--smooth) var(--ease), background-color var(--smooth) var(--ease); }
+button:not(:disabled):active, .btn:active, .chip:active, .topnav a:active { scale: .96; }
+.door:active, .side-door:active, a.course-card:active, .link-card:active, .dropzone:active, .option:not(:disabled):active,
+.lrow-main:not(:disabled):active, .ws-lesson:not(:disabled):active { scale: .985; }
+/* Arrows lean the way they point */
+:is(a, button):hover > .icon.go, a:hover .icon.go { translate: 4px 0; }
+:is(a, button):hover > .icon.come { translate: -4px 0; }
+[lang=he] .article-body a:hover > .icon.go, [dir=rtl] :is(a, button):hover > .icon.go, [dir=rtl] a:hover .icon.go { translate: -4px 0; }
+[lang=he] .article-body a:hover > .icon.come, [dir=rtl] :is(a, button):hover > .icon.come { translate: 4px 0; }
+
+/* Bars, menus and messages slide in when they appear */
+.pop, #toast, .hover-tip { transition: opacity var(--smooth) var(--ease), translate var(--smooth) var(--ease); }
+@starting-style { .pop, #toast { opacity: 0; translate: 0 10px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  @view-transition { navigation: none; }
+}
+
+/* ---------- Buttons ----------
+   .btn: ink runs in from the side on hover. .btn-primary: the other way round. */
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px;
+  border: 1px solid var(--line); background: linear-gradient(#111, #111) no-repeat left / 0% 100% var(--paper); color: var(--text);
+  font-size: 14px; text-decoration: none; cursor: pointer; }
+[dir=rtl] .btn { background-position: right; }
+.btn .icon { width: 16px; height: 16px; }
+.btn-primary { background: linear-gradient(#fff, #fff) no-repeat left / 0% 100% #111; color: #fff; font-weight: 600; }
+.btn-small { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+@media (hover: hover) {
+  .btn:not(:disabled):hover, a.course-card:hover .btn { background-size: 100% 100%; color: #fff; }
+  .btn-primary:not(:disabled):hover, .dropzone:hover .btn-primary { background-size: 100% 100%; color: #111; }
+}
+.btn:disabled { opacity: .4; cursor: default; }
+.link-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none;
+  color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.link-btn:hover, .link-btn.confirm { color: var(--text); }
+.link-btn.confirm { font-weight: 600; }
+.link-btn .icon { width: 14px; height: 14px; }
+
+/* ---------- Top bar (filled in by js/page.js) ---------- */
+:root { --top-h: 60px; }
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px;
+  height: var(--top-h); padding: 0 24px; background: var(--paper); border-bottom: 1px solid var(--line);
+  view-transition-name: topbar; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.mark { flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font: 800 13px var(--font-head); letter-spacing: .04em; }
+.topnav { display: flex; align-self: stretch; }
+/* The line under a menu entry grows from its middle */
+.topnav a { display: grid; place-items: center; padding: 0 12px; text-decoration: none; white-space: nowrap; font-size: 14px;
+  color: var(--muted); background: linear-gradient(#111, #111) no-repeat center bottom / 0% 3px; }
+.topnav a:hover { color: var(--text); background-size: 60% 3px; }
+.topnav a.on { color: var(--text); font-weight: 600; background-size: 100% 3px; }
+.top-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.topbar-btn { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; white-space: nowrap;
+  border: 1px solid var(--line); background: none; font-size: 13px; cursor: pointer; }
+.topbar-btn:hover { background: var(--tint); }
+.topbar .icon { width: 18px; height: 18px; }
+
+/* ---------- Articles: the same in Explore, courses and lessons ---------- */
+.article-body { font-size: 15px; line-height: 1.6; color: var(--text); }
+.article-body h1 { font-weight: 700; font-size: 30px; line-height: 1.25; margin: 4px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--line); }
+.article-body h2 { font-weight: 700; font-size: 20px; margin: 24px 0 8px; border-bottom: 1px solid var(--line); }
+.article-body h3 { font-size: 16px; margin: 18px 0 6px; }
+.article-body a:not(.btn, .chip) { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.article-body table { border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.article-body th, .article-body td { border: 1px solid var(--line); padding: 4px 8px; text-align: start; }
+.article-body th { background: var(--soft); }
+.article-body blockquote { margin: 10px 0; padding: 8px 12px; background: var(--soft); border-inline-start: 3px solid var(--line); font-size: 14px; }
+.article-body img { max-width: 100%; }
+/* Images with a caption become framed figures */
+.article-body figure { margin: 8px 0 12px; padding: 6px; background: var(--paper); border: 1px solid var(--line); }
+.article-body figure img { width: 100%; display: block; }
+.article-body figcaption { font-size: 12.5px; padding: 4px 2px 0; line-height: 1.4; }
+[lang=he] .article-body { direction: rtl; text-align: right; }
+/* Links that point at the model */
+.article-body a.model-link:not(.btn, .chip) { text-decoration: none; border-bottom: 1px dashed var(--line); transition: color var(--smooth), border-color var(--smooth); }
+.article-body a.model-link::after { content: " ●"; font-size: .7em; }
+.article-body a.model-link:hover { color: var(--select); border-color: var(--select); }
+
+.crumb { font-size: 12px; color: var(--muted); }
+.article-body .crumb a, .crumb a { color: var(--muted); }
+.tags { margin: 6px 0 10px; }
+.tag { display: inline-block; font-size: 11px; padding: 2px 8px; margin: 0 4px 4px 0; background: var(--accent); color: #fff; }
+.chips { margin: 2px 0 4px; font-size: 12px; }
+.chips-label { color: var(--muted); margin-inline-end: 6px; }
+.chip { display: inline-block; padding: 1px 8px; margin: 0 4px 4px 0; border: 1px solid var(--line); background: var(--paper);
+  color: var(--text); text-decoration: none; }
+.chip:hover { background: var(--accent); color: #fff; }
+.draft { font-size: 12px; margin-bottom: 6px; }
+
+/* Previous / next at the end of an article or a unit */
+.part-pager, .unit-pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.part-pager .btn, .unit-pager .btn { max-width: 48%; padding: 10px 16px; line-height: 1.3; }
+.part-pager .btn span, .unit-pager .btn span { display: flex; flex-direction: column; }
+.part-pager small, .unit-pager small { font-size: 11.5px; opacity: .7; }
+.part-pager .next, .unit-pager .next { margin-inline-start: auto; text-align: end; }
+
+/* ---------- Calculators inside articles (js/calculators.js) ---------- */
+.calc { margin: 12px 0 18px; padding: 12px; background: #fff; border: 1px solid var(--line);  }
+.calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.calc-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.calc-input { display: flex; align-items: center; border: 1px solid var(--line);  background: #fff; }
+.calc-input:focus-within { border-color: var(--accent);  }
+.calc-input input { flex: 1; min-width: 0; border: 0; padding: 8px; font: inherit; font-size: 16px; color: #111;
+  background: none; outline: none; }
+.calc-input em { font-style: normal; padding: 0 8px; color: var(--muted); font-size: 13px; }
+.calc-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 12px; margin: 12px 0 6px; }
+.calc-out div { padding: 6px 8px; background: #fff;  }
+.calc-out dt { font-size: 11.5px; color: var(--muted); }
+.calc-out dd { margin: 0; font-size: 16px; font-weight: 600; color: #111; white-space: nowrap; }
+.calc-note { margin: 6px 0; padding: 6px 10px;  font-size: 13px; }
+.calc-note[data-level=ok] { background: #fff; color: #111; }
+.calc-note[data-level=warn] { background: var(--soft); color: #111; }
+.calc-note[data-level=bad] { background: #111; color: #fff; }
+.calc-fig svg { display: block; width: 100%; height: auto; font: 12px var(--font-ui); fill: #111; }
+[lang=he] .calc-fig svg { direction: ltr; }
+
+.calc-switch { display: inline-flex; gap: 2px; padding: 2px; margin-bottom: 10px;  background: var(--soft); }
+.calc-switch button { border: 0; padding: 6px 12px;  background: none; font: inherit; font-size: 13px;
+  color: #111; cursor: pointer; }
+.calc-switch button[aria-checked=true] { background: var(--accent); color: #fff; font-weight: 600; }
+/* Calculators page: each calculator folds under its title */
+.calc-section { border-bottom: 1px solid var(--line); }
+.calc-section summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none;
+  font-family: var(--font-head); font-size: 22px; }
+.calc-section summary::-webkit-details-marker { display: none; }
+.calc-section summary::before { content: ""; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); flex: none; }
+.calc-section[open] summary::before { transform: rotate(45deg); }
+[lang=he] .calc-section summary::before { transform: rotate(135deg); }
+[lang=he] .calc-section[open] summary::before { transform: rotate(45deg); }

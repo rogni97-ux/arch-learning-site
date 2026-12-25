@@ -11,9 +11,10 @@
 // =============================================================
 import { icon } from './icons.js';
 import { t } from './i18n.js';
+import { download } from './lesson-store.js';
 
-// Black, grey and the site's selection blue: each one shows on the white model.
-const PEN_COLOURS = [['black', '#111111'], ['grey', '#8a8a8a'], ['blue', '#10069f']];
+// Black, grey and the site's selection blue: each one shows on the white model and the grey around it.
+const PEN_COLOURS = [['black', '#111111'], ['grey', '#7a7a7a'], ['blue', '#10069f']];
 const PEN_WIDTH = 2;            // in screen pixels
 
 /**
@@ -96,6 +97,7 @@ export function initDoodle({ glCanvas, render, onChange }) {
   // ---------- the bar with Undo / Clear / Save / Done ----------
   const bar = document.createElement('div');
   bar.id = 'doodle-bar';
+  bar.className = 'pop';
   bar.hidden = true;
   const button = (iconName, label, onClick) => {
     const b = document.createElement('button');
@@ -143,14 +145,9 @@ export function initDoodle({ glCanvas, render, onChange }) {
     render(); // the 3D canvas only holds its picture until the next frame, so draw it now and copy it at once
     c.drawImage(glCanvas, 0, 0, out.width, out.height);
     c.drawImage(layer, 0, 0);
-    out.toBlob(blob => {
-      const a = document.createElement('a');
-      const d = new Date(), p = n => String(n).padStart(2, '0');
-      a.download = `building-anatomy-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`;
-      a.href = URL.createObjectURL(blob);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    }, 'image/png');
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const name = `building-anatomy-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`;
+    out.toBlob(blob => download(blob, name), 'image/png');
   }
 
   // ---------- on / off ----------

@@ -12,6 +12,7 @@
 // =============================================================
 import { icon } from './icons.js';
 import { t } from './i18n.js';
+import { store } from './ui.js';
 
 const phone = matchMedia('(max-width: 800px)');
 const body = document.body;
@@ -47,9 +48,7 @@ function makeHandle(id, side, iconName, label) {
   b.setAttribute('aria-label', label);
   b.title = label;
   // Height on screen, as a fraction of the window height, remembered.
-  let y = 0.5;
-  try { y = JSON.parse(localStorage.getItem(id + '-y')) ?? 0.5; } catch {}
-  b.style.top = `${y * 100}%`;
+  b.style.top = `${store.get(id + '-y', 0.5) * 100}%`;
   document.body.append(b);
   return b;
 }
@@ -103,8 +102,7 @@ function dragGesture(el, { drawer, handle }) {
       } else if (mode === 'y') {
         const frac = parseFloat(handle.style.top) / innerHeight;
         handle.style.top = `${frac * 100}%`;
-        try { localStorage.setItem(handle.id + '-y', JSON.stringify(frac)); } catch {}
-        handle.dataset.dragged = '1'; // so the click that follows is not a tap
+        store.set(handle.id + '-y', frac);
       } else if (!mode && handle && ev.type === 'pointerup') {
         // A tap on a handle: toggle its drawer.
         drawer === 'menu' ? setMenu(!isMenuOpen()) : setArticle(!isArticleOpen());

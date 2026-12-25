@@ -15,7 +15,7 @@
 //
 //  const ink = createInk(renderer);
 //  ink.draw(scene, camera, objects)   // after renderer.render(scene, camera)
-//  ink.width = 4.5, ink.innerWidth = 2.2   // line widths in CSS pixels
+//  ink.width = 4.5, ink.innerWidth = 1     // line widths in CSS pixels
 //
 //  Each merged layer numbers its objects with an inkId attribute per vertex;
 //  inkIds(n) hands out n numbers no other layer uses.
@@ -29,29 +29,9 @@ export function inkIds(n) { const first = nextId; nextId += n; return first; }
 // would get a black ring).
 export const outlineOnly = n => -(n + 1);
 
-// Hatching instead of colour, like a drawing: thin black diagonal lines
-// across a surface. setHatch(material, gap) with gap in CSS pixels between
-// the lines; 0 = plain white. (Works on the built-in three.js materials.)
-export function addHatch(material) {
-  material.userData.hatch = { value: new THREE.Vector2(0, 1) }; // gap, line width (device pixels)
-  material.onBeforeCompile = shader => {
-    shader.uniforms.hatch = material.userData.hatch;
-    shader.fragmentShader = 'uniform vec2 hatch;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
-      `#include <dithering_fragment>
-      if (hatch.x > 0.0 && mod(gl_FragCoord.x + gl_FragCoord.y, hatch.x) < hatch.y) gl_FragColor.rgb = vec3(0.067);`);
-  };
-  material.customProgramCacheKey = () => 'hatch';
-  return material;
-}
-export function setHatch(material, gap, pixelRatio = 1) {
-  material.userData.hatch.value.set(gap * pixelRatio * Math.SQRT2, Math.max(1, pixelRatio) * 1.1);
-}
-// The same hatch for a swatch on the page (legend, list).
-export const hatchCss = gap => gap ? `repeating-linear-gradient(-45deg, #111 0 1px, #fff 1px ${gap}px)` : '#fff';
-
 // width: the outline where the model meets the background; between two
 // objects, and where one passes in front of another, it is innerWidth.
-export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x111111 } = {}) {
+export function createInk(renderer, { width = 4.5, innerWidth = 1, color = 0x111111 } = {}) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), // 24-bit depth everywhere (16-bit gave black spots)
@@ -159,10 +139,9 @@ export function createInk(renderer, { width = 4.5, innerWidth = 2.2, color = 0x1
   const api = {
     width, innerWidth,
     color,            // can be changed, e.g. grey while the section cut is on
-    enabled: true,
     // objects: the meshes to outline (everything else drawn is left alone).
     draw(scene, camera, objects) {
-      if (!api.enabled || !objects.length) return;
+      if (!objects.length) return;
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       const pr = renderer.getPixelRatio();

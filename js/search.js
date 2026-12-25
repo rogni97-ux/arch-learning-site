@@ -5,29 +5,33 @@
 // =============================================================
 import { parseFrontMatter, loadArticle } from './articles.js';
 import { t } from './i18n.js';
+import { esc } from './ui.js';
 
 const input = document.getElementById('search');
 const list = document.getElementById('search-results');
-let index = [];   // one entry per article: { hash, title, where, tags, text }
+let index = [];   // one entry per part or article: { hash, file, title, where, tags, text }
 let results = []; // what is currently shown
 let active = 0;   // which result the arrow keys point at
 
-// Build the index: download every article once, in the background.
 // entries: [{ hash, file, title, where }] — one per part of every model and
-// per group overview (see the end of main.js).
-export async function initSearch(entries, onPreview) {
-  const files = {}; // the same article can belong to several parts: download it once
-  const read = f => (files[f] ??= loadArticle(f).then(a => a.text ?? ''));
-  index = await Promise.all(entries.map(async e => {
-    const { meta, body } = parseFrontMatter(await read(e.file));
+// per group overview (see the end of main.js). Names can be searched at once.
+// The article texts are only downloaded when the search box is first used:
+// most visits never search, and that saves some fifty requests.
+export function initSearch(entries, onPreview) {
+  index = entries.map(e => ({ ...e, tags: '', text: '' }));
+  let reading = null;
+  const readAll = () => (reading ??= Promise.all(index.map(async e => {
+    const { text } = await loadArticle(e.file).catch(() => ({ text: null }));
+    const { meta, body } = parseFrontMatter(text ?? '');
+    e.tags = meta.tags || '';
     // Strip Markdown symbols so snippets read as plain text.
     // HTML tags (e.g. the calculators' <details>) are dropped first.
-    const text = body.replace(/<[^>]+>/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    e.text = body.replace(/<[^>]+>/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/[#*>|_`-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return { hash: e.hash, title: e.title || meta.title || e.file, where: e.where, tags: meta.tags || '', text };
-  }));
+  })).then(() => input.value && update()));
 
-  input.addEventListener('input', () => { active = 0; update(); });
+  input.addEventListener('focus', readAll);
+  input.addEventListener('input', () => { active = 0; readAll(); update(); });
   input.addEventListener('keydown', e => {
     // On phones the list grows upwards from the search bar, so the keys swap.
     const upward = getComputedStyle(list).flexDirection === 'column-reverse';
@@ -39,12 +43,10 @@ export async function initSearch(entries, onPreview) {
     else return;
     e.preventDefault();
     render();
+    list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   });
   // Hovering a result highlights that part in the 3D model.
-  list.addEventListener('mouseover', e => {
-    const li = e.target.closest('li');
-    onPreview(li ? li.dataset.hash : null);
-  });
+  list.addEventListener('mouseover', e => onPreview(e.target.closest('li')?.dataset.hash));
   list.addEventListener('mouseleave', () => onPreview(null));
 }
 
@@ -69,12 +71,11 @@ function update() {
 // A short piece of text around the first match, like a search engine shows.
 function snippet(text, word) {
   const i = text.toLowerCase().indexOf(word);
+  if (!text) return '';
   if (i < 0) return text.slice(0, 90) + '…';
   const start = Math.max(0, i - 40);
   return (start ? '…' : '') + text.slice(start, i + 60) + '…';
 }
-
-const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 function render() {
   document.body.classList.toggle('searching', !!input.value.trim());
@@ -83,7 +84,7 @@ function render() {
   list.innerHTML = results.map((r, i) => `
     <li data-hash="${esc(r.hash)}" class="${i === active ? 'active' : ''}">
       <b>${esc(r.title)}</b> <span class="where">${esc(r.where)}</span>
-      <small>${esc(r.snippet)}</small>
+      ${r.snippet ? `<small>${esc(r.snippet)}</small>` : ''}
     </li>`).join('');
   list.querySelectorAll('li[data-hash]').forEach((li, i) => (li.onclick = () => open(results[i])));
 }
