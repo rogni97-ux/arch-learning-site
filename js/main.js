@@ -39,6 +39,7 @@ const container = document.getElementById('viewer');
 const loadingEl = document.getElementById('loading');
 // If anything goes wrong while starting, say so on screen instead of hanging.
 for (const ev of ['error', 'unhandledrejection']) addEventListener(ev, e => {
+  if (e.reason instanceof DOMException) return; // only a skipped page fade, not a real problem
   if (!cur) loadingEl.textContent = tr('startError') + (e.message ?? e.reason?.message ?? '');
 });
 let cur = null;       // the model on screen: { id, cfg, root, parts, box }
