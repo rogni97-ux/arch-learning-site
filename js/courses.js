@@ -12,32 +12,23 @@
 //    { "<course>": { "<unit>": { "correct": [0, 2], "done": true } } }
 //  There are no accounts and nothing is sent anywhere.
 // =============================================================
-import { marked } from 'marked';
-import { t, lang, switchLanguage, translatePage } from './i18n.js';
+import './page.js';
+import { t, lang } from './i18n.js';
 import { icon } from './icons.js';
-import { loadArticle, parseFrontMatter, enhanceArticle } from './articles.js';
-
-translatePage();
-// These pages are plain text pages, so Hebrew mirrors the whole layout.
-if (lang === 'he') document.documentElement.dir = 'rtl';
-
-const langBtn = document.getElementById('lang');
-langBtn.innerHTML = `${icon('globe')}<span>${t('language')}</span>`;
-langBtn.title = t('languageTip');
-langBtn.onclick = switchLanguage;
+import { esc, store, getJSON, hashParts } from './ui.js';
+import { readArticle, enhanceArticle, linkToExplore } from './articles.js';
 
 const app = document.getElementById('app');
 // "Skip to content" (first Tab stop): jump past the header and the unit list.
 // A button, not a #link, because the address after # chooses the view.
 document.querySelector('.skip-link').onclick = () => document.getElementById('main')?.focus();
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // A field in the current language: tr(unit, 'title') reads title_he in Hebrew.
 const tr = (obj, key) => (obj && obj[`${key}_${lang}`]) ?? obj?.[key];
 
 // ---------- Progress (saved in this browser) ----------
 const KEY = 'courseProgress';
-let progress = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-const saveProgress = () => { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch {} };
+const progress = store.get(KEY, {});
+const saveProgress = () => store.set(KEY, progress);
 const unitState = (cid, uid) => ((progress[cid] ??= {})[uid] ??= { correct: [], done: false });
 const isDone = (cid, uid) => !!progress[cid]?.[uid]?.done;
 const doneCount = c => (c.units || []).filter(u => isDone(c.id, u.id)).length;
@@ -91,7 +82,7 @@ function renderList(courses) {
       ${metaRow(c)}
       <div class="card-foot">
         <div class="card-progress">${bar(done, all)}<small>${t('completeN', done, all)}</small></div>
-        <span class="btn">${cta}${icon('arrow', 'icon flip')}</span>
+        <span class="btn">${cta}${icon('arrow', 'icon flip go')}</span>
       </div>
     </a>`;
   }).join('');
@@ -165,7 +156,7 @@ function renderCourse(c, notice = '') {
       <p class="lead">${esc(tr(c, 'description'))}</p>
       <div class="progress-card">
         <div>${bar(done, all)}<small>${done === all ? t('courseDone') : t('completeN', done, all)}</small></div>
-        <a class="btn btn-primary" href="#/${c.id}/${go.id}">${done === all ? t('reviewCourse') : done || started(c) ? t('continueCourse') + ' · ' + t('unitN', goIndex) : t('startCourse')}${icon('arrow', 'icon flip')}</a>
+        <a class="btn btn-primary" href="#/${c.id}/${go.id}">${done === all ? t('reviewCourse') : done || started(c) ? t('continueCourse') + ' · ' + t('unitN', goIndex) : t('startCourse')}${icon('arrow', 'icon flip go')}</a>
       </div>
       <h2 class="section-title">${t('youWillLearn')}</h2>
       <ol class="outline">${outline}</ol>
@@ -191,7 +182,7 @@ async function renderUnit(c, u) {
         ${u.model ? `<a class="btn btn-primary" href="${exploreLink(c, u, '#' + u.model)}">${icon('orbit')}${t('seeInModel')}</a>` : ''}
         <button type="button" class="btn" id="copy-link">${icon('tag')}<span>${t('copyLink')}</span></button>
       </div>
-      <article id="article" class="paper"><p class="muted">…</p></article>
+      <article id="article" class="article-body paper"><p class="muted">…</p></article>
       <section class="check" aria-labelledby="check-title">
         <h2 id="check-title">${icon('question')}${t('checkTitle')}</h2>
         ${qs.length ? `<p class="muted">${t('checkText')}</p>` : ''}
@@ -199,8 +190,8 @@ async function renderUnit(c, u) {
         <div id="unit-status"></div>
       </section>
       <nav class="unit-pager">
-        ${prev ? `<a class="btn" href="#/${c.id}/${prev.id}">${icon('back', 'icon flip')}<span><small>${t('prevUnit')}</small>${esc(tr(prev, 'title'))}</span></a>` : `<a class="btn" href="#/${c.id}">${icon('back', 'icon flip')}<span>${t('backToCourse')}</span></a>`}
-        ${next ? `<a class="btn next" href="#/${c.id}/${next.id}"><span><small>${t('nextUnit')}</small>${esc(tr(next, 'title'))}</span>${icon('arrow', 'icon flip')}</a>` : `<a class="btn next" href="#/${c.id}"><span>${t('backToCourse')}</span>${icon('arrow', 'icon flip')}</a>`}
+        ${prev ? `<a class="btn" href="#/${c.id}/${prev.id}">${icon('back', 'icon flip come')}<span><small>${t('prevUnit')}</small>${esc(tr(prev, 'title'))}</span></a>` : `<a class="btn" href="#/${c.id}">${icon('back', 'icon flip come')}<span>${t('backToCourse')}</span></a>`}
+        ${next ? `<a class="btn next" href="#/${c.id}/${next.id}"><span><small>${t('nextUnit')}</small>${esc(tr(next, 'title'))}</span>${icon('arrow', 'icon flip go')}</a>` : `<a class="btn next" href="#/${c.id}"><span>${t('backToCourse')}</span>${icon('arrow', 'icon flip go')}</a>`}
       </nav>
     </section>
   </div>`;
@@ -217,19 +208,10 @@ async function renderUnit(c, u) {
 
   // The article: same Markdown files as in Explore, without its own title.
   const box = document.getElementById('article');
-  const { text, translated } = await loadArticle(u.article);
-  const { meta, body } = parseFrontMatter(text ?? `---\n---\n${t('notWritten')}`);
-  const tags = (meta.tags || '').split(',').map(s => s.trim()).filter(Boolean).map(s => `<span class="tag">${esc(s)}</span>`).join('');
-  box.innerHTML = `${meta.status === 'draft' ? `<div class="draft">${t('draft')}</div>` : ''}
-    ${text && !translated ? `<p class="muted">${marked.parseInline(t('notTranslated'))}</p>` : ''}
-    ${tags ? `<div class="tags">${tags}</div>` : ''}${marked.parse(body)}`;
+  const a = await readArticle(u.article);
+  box.innerHTML = a.draft + a.untranslated + a.tags + a.body;
   enhanceArticle(box);
-  // Links into the model (#/Envelope/Walls) open the 3D view in Explore.
-  for (const a of box.querySelectorAll('a[href^="#/"]')) {
-    const h = a.getAttribute('href');
-    a.href = exploreLink(c, u, h);
-    if (!h.startsWith('#/article/')) a.classList.add('model-link');
-  }
+  linkToExplore(box, hash => exploreLink(c, u, hash));
 }
 
 // A link into Explore that remembers this unit (?from=<course>/<unit>), so
@@ -314,7 +296,7 @@ function showStatus(c, u) {
   if (st.done) {
     const i = c.units.indexOf(u), next = c.units[i + 1];
     el.innerHTML = `<div class="unit-done">${icon('check')}<b>${t('unitDone')}</b>
-      ${next ? `<a class="btn btn-primary" href="#/${c.id}/${next.id}">${t('nextUnit')}${icon('arrow', 'icon flip')}</a>` : `<a class="btn btn-primary" href="#/${c.id}">${t('backToCourse')}${icon('arrow', 'icon flip')}</a>`}</div>`;
+      ${next ? `<a class="btn btn-primary" href="#/${c.id}/${next.id}">${t('nextUnit')}${icon('arrow', 'icon flip go')}</a>` : `<a class="btn btn-primary" href="#/${c.id}">${t('backToCourse')}${icon('arrow', 'icon flip go')}</a>`}</div>`;
   } else if (!n) {
     el.innerHTML = `<button type="button" class="btn btn-primary" id="mark-done">${icon('check')}${t('markDone')}</button>`;
     document.getElementById('mark-done').onclick = () => { st.done = true; saveProgress(); showStatus(c, u); refreshNav(c, u); };
@@ -335,8 +317,8 @@ function refreshNav(c, u) {
 // ---------- Start: load the courses and follow the address ----------
 let courses = [];
 async function route() {
-  const [cid, uid] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  if (!cid) return renderList(courses);
+  const [cid, uid] = hashParts();
+  if (!cid) { renderList(courses); return window.scrollTo(0, 0); }
   const c = courses.find(x => x.id === cid);
   if (c?.status === 'coming-soon') {
     // A link to a course that is not open yet: say so, with what is known about it.
@@ -347,13 +329,13 @@ async function route() {
       ${metaRow(c)}
       <p class="lead">${esc(tr(c, 'description'))}</p>
       <p>${t('comingSoonText')}</p>
-      <a class="btn" href="courses.html">${icon('back', 'icon flip')}${t('allCourses')}</a></section>`;
+      <a class="btn" href="courses.html">${icon('back', 'icon flip come')}${t('allCourses')}</a></section>`;
     return window.scrollTo(0, 0);
   }
   if (!c) {
     document.title = `${t('courseNotFound')} · ${t('brand')}`;
     app.innerHTML = `<section class="wrap">${crumbs()}<h1 class="page-title" id="main" tabindex="-1">${t('courseNotFound')}</h1>
-      <a class="btn" href="courses.html">${icon('back', 'icon flip')}${t('allCourses')}</a></section>`;
+      <a class="btn" href="courses.html">${icon('back', 'icon flip come')}${t('allCourses')}</a></section>`;
     return;
   }
   const u = uid && c.units.find(x => x.id === uid);
@@ -365,7 +347,7 @@ async function route() {
 }
 
 try {
-  const data = await fetch('content/courses.json', { cache: 'no-cache' }).then(r => r.json());
+  const data = await getJSON('content/courses.json');
   courses = Object.entries(data.courses).map(([id, c]) => ({ id, ...c }));
   window.addEventListener('hashchange', route);
   route();

@@ -73,6 +73,7 @@ export function newLesson({ title = '', modelName, modelBlob }) {
 
 export const listLessons = async () =>
   ((await tx('readonly', s => s.getAll())) || []).sort((a, b) => b.updated - a.updated);
+export const countLessons = () => tx('readonly', s => s.count());
 export const getLesson = id => tx('readonly', s => s.get(id));
 export const deleteLesson = id => tx('readwrite', s => s.delete(id));
 export function saveLesson(lesson) {

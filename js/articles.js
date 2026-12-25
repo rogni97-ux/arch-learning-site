@@ -1,11 +1,9 @@
 // =============================================================
-//  articles.js — loads a Markdown article and shows it in the panel
+//  articles.js — loads Markdown articles and shows them (all pages)
 // =============================================================
 import { marked } from 'marked';
 import { t, lang } from './i18n.js';
-
-const panel = document.getElementById('panel');
-const box = document.getElementById('article');
+import { esc } from './ui.js';
 
 // Each article starts with a small header ("front matter") between --- lines:
 //   ---
@@ -25,36 +23,61 @@ export function parseFrontMatter(text) {
   return { meta, body: text.slice(m[0].length) };
 }
 
-// Show an article in the side panel.
+// An article, ready to show: its title and the pieces of HTML around and
+// inside it. fallback: Markdown shown when the file does not exist.
+export async function readArticle(file, { title = file, fallback = t('notWritten') } = {}) {
+  const { text, translated } = file ? await loadArticle(file) : { text: null, translated: true };
+  const { meta, body } = parseFrontMatter(text ?? fallback);
+  // Standards tags, e.g. "SI 5281, LEED" -> small pills
+  const tags = (meta.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+    .map(s => `<span class="tag">${esc(s)}</span>`).join('');
+  return {
+    title: meta.title || title,
+    draft: meta.status === 'draft' ? `<div class="draft">${t('draft')}</div>` : '',
+    untranslated: text && !translated ? `<p class="muted">${marked.parseInline(t('notTranslated'))}</p>` : '',
+    tags: tags ? `<div class="tags">${tags}</div>` : '',
+    body: marked.parse(body),
+  };
+}
+
+// Show an article in the side panel of Explore.
 //   file     : Markdown file name in content/articles (without .md)
 //   title    : title to use if the file has none / does not exist yet
 //   crumb    : small "Model › Part" line above the title (HTML)
 //   chips    : system / discipline links under the title (HTML)
 //   fallback : text shown when the article file does not exist yet
 //   after    : extra HTML added at the end (e.g. a list of parts)
-export async function showArticle({ file, title = '', crumb = '', chips = '', fallback = t('notWritten'), after = '' }) {
-  const { text, translated } = file ? await loadArticle(file) : { text: null, translated: true };
-  const { meta, body } = parseFrontMatter(text ?? `---\ntitle: ${title}\n---\n${fallback}`);
-  const note = text && !translated ? `<p class="muted">${marked.parseInline(t('notTranslated'))}</p>` : '';
-
-  // Standards tags, e.g. "SI 5281, LEED" -> small pills
-  const tags = (meta.tags || '').split(',').map(t => t.trim()).filter(Boolean)
-    .map(t => `<span class="tag">${t}</span>`).join('');
-
-  box.innerHTML = `
-    <div class="crumb">${crumb}</div>
-    <h1>${meta.title || title || file}</h1>
-    ${chips}
-    ${meta.status === 'draft' ? `<div class="draft">${t('draft')}</div>` : ''}
-    ${note}
-    ${tags ? `<div class="tags">${tags}</div>` : ''}
-    ${marked.parse(body)}
-    ${after}`;
-
+// Returns false when another article was asked for in the meantime.
+let latest = 0;
+export async function showArticle({ file, title, crumb = '', chips = '', fallback, after = '' }) {
+  const me = ++latest;
+  const a = await readArticle(file, { title, fallback });
+  if (me !== latest) return false;
+  const box = document.getElementById('article');
+  box.innerHTML = `<div class="crumb">${crumb}</div>
+    <h1>${esc(a.title)}</h1>
+    ${chips}${a.draft}${a.untranslated}${a.tags}${a.body}${after}`;
   enhanceArticle(box);
-
+  const panel = document.getElementById('panel');
   panel.scrollTop = 0;
-  panel.setAttribute('aria-hidden', 'false');
+  panel.inert = false;
+  return true;
+}
+
+export function hideArticle() {
+  latest++;
+  document.getElementById('panel').inert = true; // closed: Tab skips it
+}
+
+// Links to parts of our models (#/building/Envelope/Walls) inside an article
+// shown outside Explore: point them there. toHref(hash) gives the address.
+export function linkToExplore(box, toHref = hash => 'explore.html' + hash, newTab = false) {
+  for (const a of box.querySelectorAll('a[href^="#/"]')) {
+    const hash = a.getAttribute('href');
+    a.href = toHref(hash);
+    if (newTab) a.target = '_blank';
+    if (!hash.startsWith('#/article/')) a.classList.add('model-link');
+  }
 }
 
 // After an article's HTML is in place: fix image paths, wrap captioned images
@@ -88,15 +111,18 @@ export function enhanceArticle(box) {
 
 // Read an article in the current language: content/articles/he/<file>.md for
 // Hebrew, falling back to the English file (with a note) if not translated yet.
-export async function loadArticle(file) {
-  if (lang !== 'en') {
-    const res = await fetch(`content/articles/${lang}/${file}.md`, { cache: 'no-cache' });
-    if (res.ok) return { text: await res.text(), translated: true };
-  }
-  const res = await fetch(`content/articles/${file}.md`, { cache: 'no-cache' });
-  return { text: res.ok ? await res.text() : null, translated: lang === 'en' };
+// Each file is downloaded once per visit; the search box reads them too.
+const files = new Map();
+export function loadArticle(file) {
+  if (!files.has(file)) files.set(file, fetchArticle(file).catch(err => { files.delete(file); throw err; }));
+  return files.get(file);
 }
-
-export function hideArticle() {
-  panel.setAttribute('aria-hidden', 'true');
+async function fetchArticle(file) {
+  const get = async path => {
+    const res = await fetch(`content/articles/${path}.md`, { cache: 'no-cache' });
+    if (!res.ok && res.status !== 404) throw new Error(`${path}.md (${res.status})`);
+    return res.ok ? res.text() : null;
+  };
+  const own = lang === 'en' ? null : await get(`${lang}/${file}`);
+  return own ? { text: own, translated: true } : { text: await get(file), translated: lang === 'en' };
 }

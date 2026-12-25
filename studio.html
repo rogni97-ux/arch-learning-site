@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lesson studio · Building Anatomy</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/courses.css">
   <link rel="stylesheet" href="css/studio.css">
   <script type="importmap">
@@ -17,22 +18,21 @@
     }
   }
   </script>
+  <!-- Download the page's modules at once instead of one after another -->
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/i18n.js">
+  <link rel="modulepreload" href="js/i18n-studio.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/lesson-store.js">
+  <!-- The top bar and language are in place before the page is first drawn -->
+  <script type="module" blocking="render" src="js/page.js"></script>
 </head>
 <!-- The lesson studio, for lecturers. Two screens, chosen by the address:
        studio.html          my lessons + start a new one from a 3D model
        studio.html#/<id>    edit one lesson: click a layer, attach content
      Everything is drawn by js/studio.js; lessons are kept by js/lesson-store.js. -->
 <body class="page studio">
-  <header class="topbar">
-    <a class="brand" href="./"><span class="mark">BA</span><span data-i18n="brand">Building Anatomy</span></a>
-    <nav class="topnav">
-      <a href="studio.html" class="on" data-i18n="goStudio">Lesson studio</a>
-      <a href="courses.html" data-i18n="goCourses">Courses</a>
-      <a href="explore.html" data-i18n="goExplore">Explore</a>
-    </nav>
-    <div id="top-actions" class="top-actions"></div>
-    <button id="lang" class="topbar-btn" type="button"></button>
-  </header>
+  <header class="topbar" data-page="studio"></header>
   <main id="app"><p class="loading-line">Loading…</p></main>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="js/studio.js"></script>

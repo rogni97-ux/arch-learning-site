@@ -14,36 +14,32 @@
 // =============================================================
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { t, lang, switchLanguage, translatePage } from './i18n.js';
+import './page.js';
+import { t } from './i18n.js';
 import { icon } from './icons.js';
-import { loadArticle, parseFrontMatter, enhanceArticle } from './articles.js';
+import { esc, store, dropZone, moveTip } from './ui.js';
+import { readArticle, enhanceArticle, linkToExplore } from './articles.js';
 import { getLesson, parseLessonFile, EXT } from './lesson-store.js';
 
-translatePage();
-if (lang === 'he') document.documentElement.dir = 'rtl';
 document.title = t('lessonPageTitle');
-const langBtn = document.getElementById('lang');
-langBtn.innerHTML = `${icon('globe')}<span>${t('language')}</span>`;
-langBtn.title = t('languageTip');
-langBtn.onclick = switchLanguage;
-
 const app = document.getElementById('app');
-const topActions = document.getElementById('top-actions');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Lecturer text is Markdown; it may come from any file, so it is cleaned
 // of scripts before it is shown.
 const md = text => DOMPurify.sanitize(marked.parse(text || ''), { ADD_ATTR: ['target'] });
 const safeUrl = u => /^https?:\/\//i.test(String(u).trim()) ? String(u).trim() : null;
+// Links typed without https:// ("www.example.com/page") still work.
+const linkUrl = u => safeUrl(u) ?? (/^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(String(u).trim()) ? 'https://' + String(u).trim() : null);
+// Questions the lecturer has not finished are not shown (and not counted).
+const isReady = q => q.q.trim() && q.options.filter(o => o.trim()).length > 1 && q.options[q.answer]?.trim();
 
 // ---------- Progress, in this browser only ----------
 const PKEY = 'lessonProgress';
-const readAll = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch { return {}; } };
 function progressOf(id) {
-  const all = readAll();
+  const all = store.get(PKEY, {});
   const p = all[id] ?? { seen: [], right: [] };
   return {
     p,
-    save() { all[id] = p; try { localStorage.setItem(PKEY, JSON.stringify(all)); } catch {} },
+    save() { store.set(PKEY, { ...store.get(PKEY, {}), [id]: p }); },
   };
 }
 
@@ -83,30 +79,22 @@ function showPicker(problem = '') {
       </div>
       <p class="muted small">${t('lessonPrivacy')}</p>
     </section>`;
-  const drop = document.getElementById('drop');
-  const open = async files => {
-    const f = files[0];
+  dropZone(document.getElementById('drop'), `${EXT},.json`, async ([f]) => {
     if (!f) return;
-    try { openLesson(await parseLessonFile(await f.text())); }
-    catch { showPicker(t('notALesson', f.name)); }
-  };
-  drop.onclick = () => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: `${EXT},.json` });
-    input.onchange = () => open([...input.files]);
-    input.click();
-  };
-  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop.click(); } };
-  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
-  drop.addEventListener('dragleave', e => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('drag'); });
-  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); open([...e.dataTransfer.files]); });
+    let lesson;
+    try { lesson = await parseLessonFile(await f.text()); } catch { return showPicker(t('notALesson', f.name)); }
+    openLesson(lesson);
+  });
 }
 
 // ---------- One article of the site, on its own ----------
 async function showArticleOnly(slug) {
-  const { text } = await loadArticle(slug.replace(/[^\w-]/g, ''));
-  const { meta, body } = parseFrontMatter(text ?? `---\ntitle: ${slug}\n---\n${t('notWritten')}`);
-  app.innerHTML = `<article class="wrap narrow lesson-article"><div id="article" class="paper"><h1>${esc(meta.title || slug)}</h1>${marked.parse(body)}</div></article>`;
-  enhanceArticle(app.querySelector('#article'));
+  const a = await readArticle(slug.replace(/[^\w-]/g, ''));
+  document.title = `${a.title} · ${t('brand')}`;
+  app.innerHTML = `<article class="wrap narrow lesson-article"><div class="article-body paper"><h1>${esc(a.title)}</h1>${a.untranslated}${a.body}</div></article>`;
+  const box = app.querySelector('.article-body');
+  enhanceArticle(box);
+  linkToExplore(box);
 }
 
 // =============================================================
@@ -150,12 +138,8 @@ async function openLesson(lesson, { preview = false } = {}) {
   const view = createModelView(document.getElementById('viewer3d'), {
     onPick: key => select(key && visible.has(key) ? key : null),
     onHover: (key, e) => {
-      tip.hidden = !key;
-      if (!key) return;
-      const n = items(key).length;
-      tip.textContent = labelOf(key) + (n ? ` · ${t('itemsN', n)}` : '');
-      const r = document.querySelector('.ws-view').getBoundingClientRect();
-      tip.style.left = `${e.clientX - r.left + 14}px`; tip.style.top = `${e.clientY - r.top + 14}px`;
+      const n = key ? items(key).length : 0;
+      moveTip(tip, key && labelOf(key) + (n ? ` · ${t('itemsN', n)}` : ''), e);
     },
   });
   let layers;
@@ -173,7 +157,7 @@ async function openLesson(lesson, { preview = false } = {}) {
   const labelOf = key => lesson.layers[key]?.label || info[key]?.name || key;
   const visible = new Set(layers.filter(l => !lesson.layers[l.key]?.hidden).map(l => l.key));
   const withContent = layers.filter(l => visible.has(l.key) && items(l.key).length).map(l => l.key);
-  const questions = withContent.flatMap(k => items(k).filter(i => i.type === 'question').map(i => i.id));
+  const questions = withContent.flatMap(k => items(k).filter(i => i.type === 'question' && isReady(i)).map(i => i.id));
   view.setHidden(layers.filter(l => !visible.has(l.key)).map(l => l.key));
   view.setMarked(withContent);
   view.frame(null);
@@ -207,8 +191,8 @@ async function openLesson(lesson, { preview = false } = {}) {
         select(r.dataset.key); view.frame(r.dataset.key);
         if (innerWidth <= 860) panel.scrollIntoView({ behavior: 'smooth' }); // phone: the content is below the list
       };
-      b.onmouseenter = () => view.hover(r.dataset.key);
-      b.onmouseleave = () => view.hover(null);
+      b.onpointerenter = e => e.pointerType === 'mouse' && view.hover(r.dataset.key);
+      b.onpointerleave = () => view.hover(null);
     }
     nav.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }
@@ -236,7 +220,7 @@ async function openLesson(lesson, { preview = false } = {}) {
         <h1>${esc(lesson.title || t('untitled'))}</h1>
         ${lesson.intro ? `<div class="md">${md(lesson.intro)}</div>` : ''}
         <div class="tip-box">${icon('pointer')}<p>${t('lessonStartTip', withContent.length)}</p></div>
-        ${next ? `<button class="btn btn-primary" id="start" type="button">${t('startWith', esc(labelOf(next)))}${icon('arrow', 'icon flip')}</button>` : ''}
+        ${next ? `<button class="btn btn-primary" id="start" type="button">${t('startWith', esc(labelOf(next)))}${icon('arrow', 'icon flip go')}</button>` : ''}
       </div>`;
       panel.querySelector('#start')?.addEventListener('click', () => { select(next); view.frame(next); });
       return;
@@ -250,7 +234,7 @@ async function openLesson(lesson, { preview = false } = {}) {
       <h1>${esc(labelOf(key))}</h1>
       ${list.length ? '' : `<p class="muted">${t('nothingHere')}</p>`}
       <div id="blocks"></div>
-      ${nextKey ? `<button class="btn" id="next" type="button">${t('nextPart', esc(labelOf(nextKey)))}${icon('arrow', 'icon flip')}</button>` : ''}
+      ${nextKey ? `<button class="btn" id="next" type="button">${t('nextPart', esc(labelOf(nextKey)))}${icon('arrow', 'icon flip go')}</button>` : ''}
     </div>`;
     panel.querySelector('#to-overview').onclick = e => { e.preventDefault(); select(null); view.frame(null); };
     panel.querySelector('#next')?.addEventListener('click', () => { select(nextKey); view.frame(nextKey); });
@@ -266,14 +250,13 @@ async function openLesson(lesson, { preview = false } = {}) {
 
   async function renderItem(el, item) {
     if (item.type === 'article') {
-      const { text } = await loadArticle(item.slug);
-      const { meta, body } = parseFrontMatter(text ?? `---\ntitle: ${item.slug}\n---\n${t('notWritten')}`);
+      const a = await readArticle(item.slug);
       el.innerHTML = `<div class="block-label">${icon('book')}${t('typeArticle')}</div>
-        <div class="article-body"><h2>${esc(meta.title || item.slug)}</h2>${marked.parse(body)}</div>`;
+        <div class="article-body"><h2>${esc(a.title)}</h2>${a.untranslated}${a.body}</div>`;
       const art = el.querySelector('.article-body');
       await enhanceArticle(art);
       // Links to parts of our own models open in Explore, in a new tab.
-      for (const a of art.querySelectorAll('a[href^="#/"]')) Object.assign(a, { href: 'explore.html' + a.getAttribute('href'), target: '_blank' });
+      linkToExplore(art, undefined, true);
       if (art.scrollHeight > 520) {
         art.classList.add('folded');
         const more = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn unfold' });
@@ -284,10 +267,10 @@ async function openLesson(lesson, { preview = false } = {}) {
     } else if (item.type === 'note') {
       el.innerHTML = `<div class="block-label">${icon('note')}${t('lecturerNote')}</div><div class="md">${md(item.text)}</div>`;
     } else if (item.type === 'link') {
-      const url = safeUrl(item.url);
+      const url = linkUrl(item.url);
       if (!url) return el.remove();
       el.innerHTML = `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon('link')}
-        <span><strong>${esc(item.title || url)}</strong><span class="muted small" dir="ltr">${esc(new URL(url).hostname)}</span></span>${icon('arrow', 'icon flip')}</a>`;
+        <span><strong>${esc(item.title || url)}</strong><span class="muted small" dir="ltr">${esc(new URL(url).hostname)}</span></span>${icon('arrow', 'icon flip go')}</a>`;
     } else if (item.type === 'file') {
       // Only pictures and PDFs open in the page; every other file is downloaded.
       const isImg = /^image\/(png|jpe?g|gif|webp)$/.test(item.mime);
@@ -295,10 +278,10 @@ async function openLesson(lesson, { preview = false } = {}) {
       const url = fileUrl(item, isImg || isPdf ? item.mime : 'application/octet-stream');
       el.innerHTML = `${isImg ? `<img class="file-img" src="${url}" alt="${esc(item.name)}">` : ''}
         <a class="link-card" href="${url}" ${isPdf ? 'target="_blank" rel="noopener"' : `download="${esc(item.name)}"`}>${icon('file')}
-        <span><strong>${esc(item.name)}</strong><span class="muted small">${isPdf ? t('openPdf') : t('downloadFile')}</span></span>${icon(isPdf ? 'arrow' : 'download', 'icon flip')}</a>`;
+        <span><strong>${esc(item.name)}</strong><span class="muted small">${isPdf ? t('openPdf') : t('downloadFile')}</span></span>${icon(isPdf ? 'arrow' : 'download', isPdf ? 'icon flip go' : 'icon')}</a>`;
     } else if (item.type === 'question') {
       const opts = item.options.map((o, j) => ({ o, j })).filter(x => x.o.trim());
-      if (!item.q.trim() || opts.length < 2) return el.remove();
+      if (!isReady(item)) return el.remove();
       const done = prog.p.right.includes(item.id);
       el.innerHTML = `<div class="block-label">${icon('question')}${t('checkTitle')}</div>
         <fieldset class="question${done ? ' is-right' : ''}">

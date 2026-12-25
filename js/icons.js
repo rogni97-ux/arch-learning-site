@@ -29,10 +29,8 @@ const PATHS = {
   public:     '<path d="M3 9l9-5 9 5M4 9h16M6 9v9M10 9v9M14 9v9M18 9v9M3 21h18M4 18h16"/>',
   floor:      '<path d="M3 5h18v14H3zM10 5v6H3M14 19v-6h7M10 15v4"/>',
   facade:     '<path d="M4 3v18M9 3v18M9 7h11M9 12h11M9 17h11M14 3v4M17 7v5M14 12v5M17 17v4"/>',
-  stairs:     '<path d="M3 20h4v-4h4v-4h4V8h4V4h2"/><path d="M5 13l12-9" stroke-dasharray="2 2"/>',
   furniture:  '<path d="M4 11h16M6 11v9M18 11v9M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/>',
   landscape:  '<path d="M3 20h18M12 20v-6"/><circle cx="12" cy="9" r="5"/><path d="M5 20v-3h4v3"/>',
-  zoomIn:     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/>',
   zoomOut:    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
   calc:       '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h1M11.5 11h1M15 11h1M8 14.5h1M11.5 14.5h1M15 14.5h1M8 18h1M11.5 18h1M15 18h1"/>',
   pen:        '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
@@ -61,12 +59,14 @@ const PATHS = {
   play:       '<path d="M7 4l13 8-13 8z"/>',
   share:      '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
   fit:        '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
-  edit:       '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
   teach:      '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M7 12l3-3 2 2 4-4"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 };
 
+// The same drawing under a second name
+const SAME = { stairs: 'detail', zoomIn: 'zoom', edit: 'pen' };
+
 export function icon(name, cls = 'icon') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ` +
-    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] ?? PATHS.cube}</svg>`;
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[SAME[name] ?? name] ?? PATHS.cube}</svg>`;
 }

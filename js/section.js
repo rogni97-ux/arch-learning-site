@@ -10,6 +10,7 @@
 //  The outline is calculated: where each triangle crosses the plane.
 // =============================================================
 import * as THREE from 'three';
+import { sizeOf } from './model-kit.js';
 
 const FILL = 0x111111;     // cut surface colour: solid black, like poché on a drawing
 const OUTLINE = 0x111111;  // cut edge colour
@@ -84,7 +85,7 @@ export function createSection(renderer, scene) {
     p[axis] = min + (max - min) * t;
     plane.setFromNormalAndCoplanarPoint(n, p);
     // The black plane: big enough to cover the model, lying on the cut.
-    const size = model.box.getSize(new THREE.Vector3()).length() * 2;
+    const size = sizeOf(model.box) * 2;
     cap.scale.set(size, size, 1);
     cap.position.copy(p);
     cap.lookAt(p.clone().add(n));
@@ -101,27 +102,25 @@ export function createSection(renderer, scene) {
   function buildOutline() {
     if (!on || !model) return;
     const out = [];
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    // The cut always runs along one axis, so a triangle crosses it when its
+    // corners lie on both sides of one number.
+    const at = plane.coplanarPoint(new THREE.Vector3())[axis], k = 'xyz'.indexOf(axis);
     // Lift the lines a hair towards the viewer so they draw on top of the fill.
-    const lift = plane.normal.clone().multiplyScalar(-model.box.getSize(new THREE.Vector3()).length() * 0.0005);
-    const cross = (p, q, dp, dq) => p.clone().lerp(q, dp / (dp - dq)).add(lift);
-    for (const part of Object.values(model.parts)) {
-      for (const mesh of part.meshes) {
-        if (mesh.userData.stencil && !mesh.userData.stencil[0].visible) continue; // hidden (ghosted) parts
-        const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
-        const n = idx ? idx.count : pos.count;
-        const mw = mesh.matrixWorld;
-        for (let i = 0; i < n; i += 3) {
-          const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
-          a.fromBufferAttribute(pos, ia).applyMatrix4(mw);
-          b.fromBufferAttribute(pos, ib).applyMatrix4(mw);
-          c.fromBufferAttribute(pos, ic).applyMatrix4(mw);
-          const da = plane.distanceToPoint(a), db = plane.distanceToPoint(b), dc = plane.distanceToPoint(c);
-          const pts = [];
-          if ((da > 0) !== (db > 0)) pts.push(cross(a, b, da, db));
-          if ((db > 0) !== (dc > 0)) pts.push(cross(b, c, db, dc));
-          if ((dc > 0) !== (da > 0)) pts.push(cross(c, a, dc, da));
-          if (pts.length === 2) out.push(pts[0].x, pts[0].y, pts[0].z, pts[1].x, pts[1].y, pts[1].z);
+    const lift = plane.normal[axis] * -sizeOf(model.box) * 0.0005;
+    for (const { mesh, elements } of Object.values(model.parts)) {
+      if (mesh.userData.stencil && !mesh.userData.stencil[0].visible) continue; // hidden (ghosted) parts
+      const P = mesh.geometry.attributes.position.array;
+      for (const el of elements) {
+        if (el.box.min[axis] > at || el.box.max[axis] < at) continue; // the cut misses this object
+        for (let i = el.tri * 9; i < el.triEnd * 9; i += 9) {
+          const above = [P[i + k] > at, P[i + 3 + k] > at, P[i + 6 + k] > at];
+          if (above[0] === above[1] && above[1] === above[2]) continue;
+          for (let c = 0; c < 3; c++) {          // the two sides that cross the cut
+            const d = (c + 1) % 3;
+            if (above[c] === above[d]) continue;
+            const p = i + c * 3, q = i + d * 3, f = (at - P[p + k]) / (P[q + k] - P[p + k]);
+            for (let j = 0; j < 3; j++) out.push(j === k ? at + lift : P[p + j] + (P[q + j] - P[p + j]) * f);
+          }
         }
       }
     }
@@ -174,9 +173,9 @@ export function createSection(renderer, scene) {
       let changed = false;
       for (const [key, p] of Object.entries(model.parts)) {
         const show = isVisible(key);
-        p.meshes.forEach(m => m.userData.stencil?.forEach(s => {
+        p.mesh.userData.stencil?.forEach(s => {
           if (s.visible !== show) { s.visible = show; changed = true; }
-        }));
+        });
       }
       if (changed) scheduleOutline();
     },

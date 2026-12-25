@@ -9,30 +9,24 @@
 //  Lessons are kept by js/lesson-store.js (in this browser) and reach
 //  students as an exported file, opened in lesson.html.
 // =============================================================
-import { t, lang, switchLanguage, translatePage } from './i18n.js';
+import './page.js';
+import { t, lang } from './i18n.js';
 import { icon } from './icons.js';
+import { esc, hashParts, getJSON, chooseFile, dropTarget, dropZone, moveTip } from './ui.js';
 import {
   listLessons, getLesson, saveLesson, deleteLesson, newLesson, newId, layerOf,
   exportLesson, parseLessonFile, download, fileName, EXT,
 } from './lesson-store.js';
 
-translatePage();
-if (lang === 'he') document.documentElement.dir = 'rtl';
 document.title = t('studioTitle');
-const langBtn = document.getElementById('lang');
-langBtn.innerHTML = `${icon('globe')}<span>${t('language')}</span>`;
-langBtn.title = t('languageTip');
-langBtn.onclick = switchLanguage;
-
 const app = document.getElementById('app');
 const topActions = document.getElementById('top-actions');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LTitle = a => (lang === 'he' && a.title_he) || a.title;
 const fmtDate = ms => new Date(ms).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtSize = b => b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
 const MODEL_TYPES = '.glb,.gltf';
 
-const LIBRARY = await fetch('content/library.json', { cache: 'no-cache' }).then(r => r.json()).then(d => d.articles).catch(() => []);
+const LIBRARY = await getJSON('content/library.json').then(d => d.articles).catch(() => []);
 
 let toastTimer;
 function toast(msg) {
@@ -41,31 +35,28 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 2600);
 }
 
-// Pick files with the browser's file dialog.
-function chooseFile(accept, multiple = false) {
-  return new Promise(resolve => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept, multiple });
-    input.onchange = () => resolve([...input.files]);
-    input.click();
-  });
-}
-
-// Accept dropped files anywhere on an element.
-function dropTarget(el, onFiles) {
-  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
-  el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drag'); });
-  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); onFiles([...e.dataTransfer.files]); });
-}
+// A file dropped beside a drop area would make the browser leave the page.
+for (const ev of ['dragover', 'drop']) addEventListener(ev, e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
 
 // ---------- Routing ----------
 let editor = null; // the open lesson editor, if any
+let routeId = 0;
 async function route() {
-  const id = location.hash.match(/^#\/(.+)$/)?.[1];
+  const me = ++routeId;
+  const id = hashParts()[0];
   editor?.leave(); editor = null;
   topActions.innerHTML = '';
   if (id) {
-    const lesson = await getLesson(decodeURIComponent(id)).catch(() => null);
-    if (lesson) { editor = await openEditor(lesson); return; }
+    const lesson = await getLesson(id).catch(() => null);
+    if (me !== routeId) return;
+    if (lesson) {
+      // Another page may be chosen while a big model is still being read.
+      const opened = await openEditor(lesson, () => me === routeId);
+      if (me === routeId) editor = opened; else opened.leave();
+      return;
+    }
+    toast(t('lessonNotFound'));
+    history.replaceState(null, '', 'studio.html');
   }
   document.body.classList.remove('workspace');
   showLibrary();
@@ -77,6 +68,7 @@ addEventListener('hashchange', route);
 // =============================================================
 async function showLibrary() {
   const lessons = await listLessons().catch(() => []);
+  if (editor || document.body.classList.contains('workspace')) return; // a lesson was opened meanwhile
   app.innerHTML = `
     <section class="studio-hero wrap">
       <p class="eyebrow">${t('studioEyebrow')}</p>
@@ -113,18 +105,20 @@ async function showLibrary() {
       </div>
     </section>`;
 
-  const drop = document.getElementById('drop');
-  const startFrom = async files => {
+  dropZone(document.getElementById('drop'), MODEL_TYPES, async files => {
+    if (files.some(f => f.name.endsWith(EXT))) return importFiles(files);
     const f = files.find(f => /\.(glb|gltf)$/i.test(f.name));
-    if (!f) return files.length && toast(files.some(f => f.name.endsWith(EXT)) ? t('thatIsLesson') : t('notAModel'));
-    await createFromModel(f.name, f);
-  };
-  drop.onclick = async () => startFrom(await chooseFile(MODEL_TYPES));
-  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop.click(); } };
-  dropTarget(drop, files => files.some(f => f.name.endsWith(EXT)) ? importFiles(files) : startFrom(files));
-  document.getElementById('sample').onclick = async () => {
-    const blob = await fetch('model/building.glb').then(r => r.blob());
-    await createFromModel('building.glb', blob, t('sampleTitle'));
+    if (f) await createFromModel(f.name, f); else if (files.length) toast(t('notAModel'));
+  });
+  document.getElementById('sample').onclick = async e => {
+    const b = e.currentTarget;
+    b.disabled = true; // the model takes a moment to download
+    try {
+      const res = await fetch('model/building.glb');
+      if (!res.ok) throw new Error(res.status);
+      await createFromModel('building.glb', await res.blob(), t('sampleTitle'));
+    } catch { toast(t('sampleFailed')); }
+    b.disabled = false;
   };
   document.getElementById('import').onclick = async () => importFiles(await chooseFile(`${EXT},.json`, true));
 
@@ -171,7 +165,14 @@ async function createFromModel(name, blob, title = '') {
 async function importFiles(files) {
   let n = 0;
   for (const f of files) {
-    try { await saveLesson(await parseLessonFile(await f.text())); n++; } catch { toast(t('notALesson', f.name)); }
+    let lesson;
+    try { lesson = await parseLessonFile(await f.text()); } catch { toast(t('notALesson', f.name)); continue; }
+    try {
+      // The same lesson is already here: keep both, never write over newer work.
+      if (await getLesson(lesson.id)) Object.assign(lesson, { id: newId(), title: t('importedCopy', lesson.title || t('untitled')) });
+      await saveLesson(lesson);
+      n++;
+    } catch { toast(t('saveFailed')); }
   }
   if (n) { toast(t('imported', n)); showLibrary(); }
 }
@@ -179,7 +180,7 @@ async function importFiles(files) {
 // =============================================================
 //  2. Editing a lesson
 // =============================================================
-async function openEditor(lesson) {
+async function openEditor(lesson, isCurrent) {
   document.body.classList.add('workspace');
   app.innerHTML = `
     <div class="ws">
@@ -209,27 +210,22 @@ async function openEditor(lesson) {
 
   topActions.innerHTML = `
     <span class="saved muted small" id="saved">${t('savedState')}</span>
-    <a class="btn btn-small" href="studio.html">${icon('back', 'icon flip')}${t('myLessons')}</a>
-    <a class="btn btn-small" href="lesson.html?id=${encodeURIComponent(lesson.id)}" target="_blank" rel="noopener">${icon('play')}${t('previewStudent')}</a>
-    <button class="btn btn-small btn-primary" id="export" type="button">${icon('share')}${t('shareLesson')}</button>`;
+    <a class="btn btn-small" href="studio.html" aria-label="${esc(t('myLessons'))}">${icon('back', 'icon flip come')}<span>${t('myLessons')}</span></a>
+    <a class="btn btn-small" href="lesson.html?id=${encodeURIComponent(lesson.id)}" target="_blank" rel="noopener">${icon('play')}<span>${t('previewStudent')}</span></a>
+    <button class="btn btn-small btn-primary" id="export" type="button">${icon('share')}<span>${t('shareLesson')}</span></button>`;
 
   const { createModelView, modelErrorKey } = await import('./model-view.js');
   const tip = document.getElementById('hover-tip');
   const view = createModelView(document.getElementById('viewer3d'), {
     onPick: key => select(key),
-    onHover: (key, e) => {
-      tip.hidden = !key;
-      if (!key) return;
-      tip.textContent = labelOf(key);
-      const r = document.querySelector('.ws-view').getBoundingClientRect();
-      tip.style.left = `${e.clientX - r.left + 14}px`; tip.style.top = `${e.clientY - r.top + 14}px`;
-    },
+    onHover: (key, e) => moveTip(tip, key && labelOf(key), e),
   });
 
   let layers = [];
   try {
     layers = await view.load(await lesson.model.blob.arrayBuffer());
   } catch (err) {
+    if (!isCurrent()) return { leave() { view.dispose(); } };
     console.error(err);
     const box = document.getElementById('model-loading');
     box.innerHTML = `<div class="model-error">
@@ -243,6 +239,7 @@ async function openEditor(lesson) {
     box.querySelector('#drop-lesson').onclick = async () => { await deleteLesson(lesson.id); location.href = 'studio.html'; };
     return { leave() { view.dispose(); } };
   }
+  if (!isCurrent()) return { leave() { view.dispose(); } };
   document.getElementById('model-loading').remove();
   const info = Object.fromEntries(layers.map(l => [l.key, l]));
   lesson.layerCount = layers.length;
@@ -260,24 +257,12 @@ async function openEditor(lesson) {
     saveTimer = setTimeout(async () => {
       saveTimer = null;
       try {
-        lesson.thumb = view.snapshotSmall?.() ?? lesson.thumb;
+        lesson.thumb = view.snapshot();
         await saveLesson(lesson);
         savedEl.textContent = t('savedState');
       } catch { savedEl.textContent = t('saveFailed'); }
     }, now ? 0 : 500);
   }
-  // A small picture of the model for the lesson card.
-  view.snapshotSmall = () => {
-    const src = document.querySelector('#viewer3d canvas');
-    if (!src) return lesson.thumb;
-    const c = document.createElement('canvas');
-    const w = 360, h = Math.round(w * src.height / src.width);
-    Object.assign(c, { width: w, height: h });
-    view.snapshot();
-    c.getContext('2d').drawImage(src, 0, 0, w, h);
-    return c.toDataURL('image/jpeg', 0.7);
-  };
-
   // ----- Left: the layer list, grouped like the model file -----
   function drawList() {
     const groups = new Map();
@@ -304,8 +289,8 @@ async function openEditor(lesson) {
     for (const row of nav.querySelectorAll('.lrow')) {
       const key = row.dataset.key;
       row.querySelector('[data-pick]').onclick = () => select(key, true);
-      row.querySelector('[data-pick]').onmouseenter = () => view.hover(key);
-      row.querySelector('[data-pick]').onmouseleave = () => view.hover(null);
+      row.querySelector('[data-pick]').onpointerenter = e => e.pointerType === 'mouse' && view.hover(key);
+      row.querySelector('[data-pick]').onpointerleave = () => view.hover(null);
       row.querySelector('[data-eye]').onclick = () => {
         const l = layerOf(lesson, key); l.hidden = !l.hidden;
         refresh(); save();
@@ -319,7 +304,6 @@ async function openEditor(lesson) {
   function refresh() {
     document.getElementById('ws-title').textContent = lesson.title || t('untitled');
     document.getElementById('ws-sub').textContent = [lesson.course, lesson.model.name].filter(Boolean).join(' · ');
-    view.setMarked(layers.filter(l => itemsOf(l.key).length).map(l => l.key));
     drawList();
   }
 
@@ -374,8 +358,8 @@ async function openEditor(lesson) {
       b.onclick = () => { layerOf(lesson, key).items.push({ id: newId(), type: 'article', slug: b.dataset.suggest }); changed(true); };
     }
     for (const b of panel.querySelectorAll('[data-add]')) b.onclick = () => addItem(key, b.dataset.add);
-    dropTarget(panel, files => addFiles(key, files));
   }
+  dropTarget(panel, files => selected && addFiles(selected, files));
 
   // Something changed: save, update the list and (if asked) redraw the panel.
   function changed(redraw = false) {

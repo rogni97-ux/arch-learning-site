@@ -1,33 +1,20 @@
 // =============================================================
-//  landing.js — the start page (index.html): the lesson studio first,
-//  Courses and Explore second. Fills in the texts and the small counts.
+//  landing.js — the start page (index.html): fills in the small counts
+//  under the four doors. (Texts, icons and the top bar: js/page.js.)
 // =============================================================
-import { t, lang, switchLanguage, translatePage } from './i18n.js';
-import { icon } from './icons.js';
+import { t } from './i18n.js';
+import { getJSON } from './ui.js';
+import { countLessons } from './lesson-store.js';
 
-translatePage();
-// A plain text page, so Hebrew mirrors the whole layout.
-if (lang === 'he') document.documentElement.dir = 'rtl';
-for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
-
-const langBtn = document.getElementById('lang');
-langBtn.innerHTML = `${icon('globe')}<span>${t('language')}</span>`;
-langBtn.title = t('languageTip');
-langBtn.onclick = switchLanguage;
+const put = (id, text) => (document.getElementById(id).textContent = text);
+const skip = () => {}; // a count that cannot be read is simply left out
 
 // "2 open · 5 coming soon" and "11 models · 4 scales"
-const getJSON = url => fetch(url, { cache: 'no-cache' }).then(r => r.json()).catch(() => null);
-getJSON('content/courses.json').then(data => {
-  if (!data) return;
-  const all = Object.values(data.courses);
-  const soon = all.filter(c => c.status === 'coming-soon').length;
-  document.getElementById('courses-meta').textContent = t('coursesCount', all.length - soon, soon);
-});
-getJSON('content/models.json').then(data => {
-  if (data) document.getElementById('explore-meta').textContent = t('exploreCount', Object.keys(data.models).length);
-});
-
+getJSON('content/courses.json').then(({ courses }) => {
+  const all = Object.values(courses), soon = all.filter(c => c.status === 'coming-soon').length;
+  put('courses-meta', t('coursesCount', all.length - soon, soon));
+}).catch(skip);
+getJSON('content/models.json').then(({ models, levels }) =>
+  put('explore-meta', t('exploreCount', Object.keys(models).length, Object.keys(levels).length))).catch(skip);
 // "3 lessons in this browser", when the lecturer already has some
-import('./lesson-store.js').then(s => s.listLessons()).then(list => {
-  if (list.length) document.getElementById('studio-meta').textContent = t('lessonsHere', list.length);
-}).catch(() => {});
+countLessons().then(n => n && put('studio-meta', t('lessonsHere', n))).catch(skip);
