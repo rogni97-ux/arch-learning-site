@@ -15,7 +15,7 @@
 //
 //  const ink = createInk(renderer);
 //  ink.draw(scene, camera, objects)   // after renderer.render(scene, camera)
-//  ink.width = 4.5, ink.innerWidth = 1     // line widths in CSS pixels
+//  The line widths are in inkWidths() below.
 //
 //  Each merged layer numbers its objects with an inkId attribute per vertex;
 //  inkIds(n) hands out n numbers no other layer uses.
@@ -28,10 +28,12 @@ export function inkIds(n) { const first = nextId; nextId += n; return first; }
 // and ignore the bumps inside it (gravel, foliage: otherwise every stone
 // would get a black ring).
 export const outlineOnly = n => -(n + 1);
+// Line widths in CSS pixels. On a phone the model is small, so its lines are thinner.
+export const inkWidths = () => innerWidth <= 800 ? { width: 1.6, innerWidth: 0.8 } : { width: 4.5, innerWidth: 1 };
 
 // width: the outline where the model meets the background; between two
 // objects, and where one passes in front of another, it is innerWidth.
-export function createInk(renderer, { width = 4.5, innerWidth = 1, color = 0x111111 } = {}) {
+export function createInk(renderer, { color = 0x111111 } = {}) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType), // 24-bit depth everywhere (16-bit gave black spots)
@@ -137,11 +139,12 @@ export function createInk(renderer, { width = 4.5, innerWidth = 1, color = 0x111
   const hiddenNow = [];
 
   const api = {
-    width, innerWidth,
+    ...inkWidths(),
     color,            // can be changed, e.g. grey while the section cut is on
     // objects: the meshes to outline (everything else drawn is left alone).
     draw(scene, camera, objects) {
       if (!objects.length) return;
+      Object.assign(api, inkWidths()); // the window may have changed size
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       const pr = renderer.getPixelRatio();
@@ -182,6 +185,14 @@ export function createInk(renderer, { width = 4.5, innerWidth = 1, color = 0x111
       renderer.autoClear = false;
       renderer.render(quadScene, quadCam);
       renderer.autoClear = autoClear;
+    },
+    // Which object is seen at each pixel, from the last draw(): { w, h, idAt }.
+    // idAt(x, y): the object's number (see inkIds), or -1 for the background;
+    // x, y in pixels of the drawing, y counted from the bottom.
+    readIds() {
+      const w = target.width, h = target.height, data = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, data);
+      return { w, h, idAt: (x, y) => { const i = (y * w + x) * 4; return data[i] + data[i + 1] * 256 + data[i + 2] * 65536 - 1; } };
     },
     dispose() { target.dispose(); idMaterial.dispose(); inkMaterial.dispose(); quad.geometry.dispose(); },
   };

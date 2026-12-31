@@ -58,6 +58,7 @@ const PATHS = {
   down:       '<path d="M6 9l6 6 6-6"/>',
   play:       '<path d="M7 4l13 8-13 8z"/>',
   share:      '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  explode:    '<path d="M12 8l5 2.5-5 2.5-5-2.5z"/><path d="M12 2l5 2.5L12 7 7 4.5z"/><path d="M12 14l5 2.5-5 2.5-5-2.5z"/><path d="M21 8V3M19.5 4.5L21 3l1.5 1.5M21 14v5M19.5 17.5L21 19l1.5-1.5"/>',
   fit:        '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   teach:      '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M7 12l3-3 2 2 4-4"/>',
   cube:       '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',

@@ -1,21 +1,23 @@
 // =============================================================
 //  section.js — the section cut tool
 //  A plane cuts the model like a drawing section: everything on one side
-//  is hidden, the cut surfaces are filled solid black (poché) and outlined in black.
+//  is hidden, the cut surfaces are filled with the colour of their material
+//  (content/materials.json) and outlined in black.
 //
-//  How the black fill works (the "stencil" trick): for every surface,
+//  How the fill works (the "stencil" trick): for every surface,
 //  its back faces add 1 and its front faces subtract 1 in a hidden
 //  per-pixel counter. Where you look into a cut-open solid, the count is
-//  not zero, and exactly there a black plane is drawn.
+//  not zero, and exactly there a coloured plane is drawn.
 //  The outline is calculated: where each triangle crosses the plane.
 // =============================================================
 import * as THREE from 'three';
 import { sizeOf } from './model-kit.js';
 
-const FILL = 0x111111;     // cut surface colour: solid black, like poché on a drawing
+const FILL = 0x111111;     // cut surface of a part without a colour: solid black, like poché on a drawing
 const OUTLINE = 0x111111;  // cut edge colour
 
-export function createSection(renderer, scene) {
+// colorOf(key): the colour a part is filled with where it is cut.
+export function createSection(renderer, scene, colorOf = () => null) {
   renderer.localClippingEnabled = true;
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
   const planes = [plane];
@@ -29,18 +31,25 @@ export function createSection(renderer, scene) {
   const frontMat = new THREE.MeshBasicMaterial({ ...stencilBase, side: THREE.FrontSide,
     stencilFail: THREE.DecrementWrapStencilOp, stencilZFail: THREE.DecrementWrapStencilOp, stencilZPass: THREE.DecrementWrapStencilOp });
 
-  // The black fill: a big plane drawn only where the counter is not zero.
+  // The fill: for every part a big plane in the part's own colour, drawn only
+  // where that part's counter is not zero. The parts take turns: count, fill,
+  // clear the counter, next part.
   let fill = true;   // false: the cut is only outlined, not filled
-  const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-    color: FILL, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0,
-    stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp,
-    stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
-    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-  }));
-  cap.renderOrder = 1.1;
-  cap.onAfterRender = r => r.clearStencil();
-  cap.visible = false;
-  scene.add(cap);
+  const caps = [];   // one plane per part of the model (reused between models)
+  const capShape = new THREE.PlaneGeometry(1, 1);
+  function makeCap() {
+    const cap = new THREE.Mesh(capShape, new THREE.MeshBasicMaterial({
+      color: FILL, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    }));
+    cap.frustumCulled = false;
+    cap.onAfterRender = r => r.clearStencil();
+    cap.visible = false;
+    scene.add(cap);
+    return cap;
+  }
 
   // The outline of the cut.
   const outline = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: OUTLINE }));
@@ -48,20 +57,53 @@ export function createSection(renderer, scene) {
   outline.visible = false;
   scene.add(outline);
 
+  const capAt = new THREE.Object3D(); // where the fill planes lie
   let model = null;     // { root, parts, box }
   let on = false;
   let axis = 'y';       // 'y' = horizontal cut (plan), 'z' = front-back, 'x' = left-right
   let flipped = false;
   let t = 0.5;          // position of the cut along the axis, 0..1 across the model
 
-  // Give every surface of a model its two invisible counting copies (once).
+  // Give every surface of a model its two invisible counting copies (once),
+  // and decide the order of filling: thin things (anchors, membranes) come
+  // last, so they stay visible inside the thick ones (insulation, concrete).
   function prepare(m) {
-    m.root.traverse(o => {
-      if (!o.isMesh || o.userData.stencil || o.userData.isStencil || o.userData.noCap) return;
-      const b = new THREE.Mesh(o.geometry, backMat), f = new THREE.Mesh(o.geometry, frontMat);
-      for (const s of [b, f]) { s.renderOrder = 1; s.userData.isStencil = true; s.raycast = () => {}; s.visible = false; o.add(s); }
-      o.userData.stencil = [b, f];
+    if (m.cutOrder) return;
+    const v = new THREE.Vector3();
+    const bulk = p => p.elements.reduce((sum, el) => { el.box.getSize(v); return sum + v.x * v.y * v.z; }, 0) / p.elements.length;
+    m.cutOrder = Object.keys(m.parts).sort((a, b) => bulk(m.parts[b]) - bulk(m.parts[a]));
+    m.cutOrder.forEach((key, i) => {
+      const o = m.parts[key].mesh;
       o.renderOrder = 2;
+      if (o.userData.noCap) return;
+      o.userData.stencil = [backMat, frontMat].map(mat => {
+        const s = new THREE.Mesh(o.geometry, mat);
+        s.renderOrder = 1 + i / 1000;
+        s.userData.isStencil = true; s.raycast = () => {}; s.visible = false;
+        o.add(s);
+        return s;
+      });
+    });
+  }
+
+  // Which parts are cut right now: shown, and reached by the plane. Only those
+  // are counted and filled.
+  let isShown = () => true;
+  function showCaps() {
+    caps.forEach(c => (c.visible = false));
+    if (!model) return;
+    const at = plane.coplanarPoint(new THREE.Vector3())[axis];
+    model.cutOrder.forEach((key, i) => {
+      const p = model.parts[key], s = p.mesh.userData.stencil;
+      if (!s) return;
+      const cut = on && fill && isShown(key) && p.box.min[axis] <= at && p.box.max[axis] >= at;
+      s.forEach(x => (x.visible = cut));
+      if (!cut) return;
+      const cap = caps[i] ??= makeCap();
+      cap.renderOrder = 1 + (i + 0.5) / 1000;
+      cap.material.color.setHex(colorOf(key) ?? FILL);
+      cap.position.copy(capAt.position); cap.quaternion.copy(capAt.quaternion); cap.scale.copy(capAt.scale);
+      cap.visible = true;
     });
   }
 
@@ -84,11 +126,12 @@ export function createSection(renderer, scene) {
     const p = model.box.getCenter(new THREE.Vector3());
     p[axis] = min + (max - min) * t;
     plane.setFromNormalAndCoplanarPoint(n, p);
-    // The black plane: big enough to cover the model, lying on the cut.
+    // The fill planes: big enough to cover the model, lying on the cut.
     const size = sizeOf(model.box) * 2;
-    cap.scale.set(size, size, 1);
-    cap.position.copy(p);
-    cap.lookAt(p.clone().add(n));
+    capAt.scale.set(size, size, 1);
+    capAt.position.copy(p);
+    capAt.lookAt(p.clone().add(n));
+    showCaps();
     scheduleOutline();
   }
 
@@ -107,8 +150,8 @@ export function createSection(renderer, scene) {
     const at = plane.coplanarPoint(new THREE.Vector3())[axis], k = 'xyz'.indexOf(axis);
     // Lift the lines a hair towards the viewer so they draw on top of the fill.
     const lift = plane.normal[axis] * -sizeOf(model.box) * 0.0005;
-    for (const { mesh, elements } of Object.values(model.parts)) {
-      if (mesh.userData.stencil && !mesh.userData.stencil[0].visible) continue; // hidden (ghosted) parts
+    for (const [key, { mesh, elements }] of Object.entries(model.parts)) {
+      if (!mesh.visible || !isShown(key)) continue; // switched off or ghosted parts
       const P = mesh.geometry.attributes.position.array;
       for (const el of elements) {
         if (el.box.min[axis] > at || el.box.max[axis] < at) continue; // the cut misses this object
@@ -129,30 +172,25 @@ export function createSection(renderer, scene) {
     outline.geometry.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
   }
 
-  function showStencils(m, show) {
-    m?.root.traverse(o => o.userData.stencil?.forEach(s => (s.visible = show)));
-  }
-
   return {
     get on() { return on; },
     get axis() { return axis; },
     get fill() { return fill; },
     // Fill the cut surfaces (poché) or leave them open, showing only the cut outline.
-    setFill(v) { fill = v; cap.visible = on && v; },
+    setFill(v) { fill = v; showCaps(); },
     // Called when another model is shown.
     setModel(m) {
-      if (model) { setClipping(false); showStencils(model, false); }
+      if (model) { setClipping(false); for (const p of Object.values(model.parts)) p.mesh.userData.stencil?.forEach(s => (s.visible = false)); }
       model = m;
       prepare(m);
-      if (on) { setClipping(true); showStencils(m, true); placePlane(); }
+      isShown = () => true;
+      if (on) { setClipping(true); placePlane(); } else showCaps();
     },
     setOn(v) {
       on = v;
-      cap.visible = v && fill;
       outline.visible = v;
       setClipping(v);
-      showStencils(model, v);
-      if (v) placePlane();
+      if (v) placePlane(); else showCaps();
     },
     // New axis: keep the half that faces away from the viewer, so the cut faces them.
     setAxis(a, eye) {
@@ -165,19 +203,18 @@ export function createSection(renderer, scene) {
     },
     setPosition(v) { t = v; placePlane(); },
     flip() { flipped = !flipped; placePlane(); },
+    // The model changed shape (taken apart, a layer switched off): cut it again.
+    refresh() { if (on) placePlane(); },
     // Ghosted parts should not be filled or outlined: call after repainting.
     // paint() calls this on every hover, so the outline (which walks every
     // triangle) is only rebuilt when the set of shown parts really changed.
     setVisibleParts(isVisible) {
-      if (!on || !model) return;
-      let changed = false;
-      for (const [key, p] of Object.entries(model.parts)) {
-        const show = isVisible(key);
-        p.mesh.userData.stencil?.forEach(s => {
-          if (s.visible !== show) { s.visible = show; changed = true; }
-        });
-      }
-      if (changed) scheduleOutline();
+      if (!model) return;
+      const shown = new Set(Object.keys(model.parts).filter(isVisible));
+      const changed = Object.keys(model.parts).some(k => isShown(k) !== shown.has(k));
+      isShown = k => shown.has(k);
+      showCaps(); // also picks up changed colours
+      if (on && changed) scheduleOutline();
     },
     // Is a point on the side of the model that is still shown?
     keeps(point) { return !on || plane.distanceToPoint(point) >= 0; },

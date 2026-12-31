@@ -83,7 +83,7 @@ export async function readModel(buffer, renderer) {
 // modelSize : diagonal of the whole model
 // Returns { surface, lines, elements }. elements says which triangles and
 // lines belong to which object, and its box, so one object can still be
-// clicked and coloured: { tri, triEnd, line, lineEnd, box }.
+// clicked and coloured: { tri, triEnd, line, lineEnd, box, id }.
 export function mergeLayer(objects, modelSize) {
   const corners = m => (m.geometry.index ?? m.geometry.attributes.position).count;
   const total = objects.flat().reduce((n, m) => n + corners(m), 0);
@@ -118,6 +118,7 @@ export function mergeLayer(objects, modelSize) {
     el.triEnd = n / 3;
     el.lineEnd = lineCount;
     const id = sizeOf(el.box) < modelSize * TINY ? sharedId : firstId + i;
+    el.id = id; // several tiny objects of a layer can share one
     ids.fill(el.triEnd - el.tri > DENSE_TRIANGLES ? outlineOnly(id) : id, start, n);
     elements.push(el);
   });

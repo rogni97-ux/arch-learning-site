@@ -1,0 +1,24 @@
+{
+  "_help": "The colour of each material, used where the section cuts through the model and with the Colours button. Which layer is made of what is written in models.json ('material'). To change a colour, edit its 'color' here. The legend lists the materials in this order.",
+  "materials": {
+    "concrete": { "label": "Concrete", "label_he": "בטון", "color": "#8b9292" },
+    "screed": { "label": "Screed", "label_he": "מדה", "color": "#5f8577" },
+    "stone": { "label": "Stone", "label_he": "אבן", "color": "#dfcba4" },
+    "mineral-wool": { "label": "Mineral wool", "label_he": "צמר מינרלי", "color": "#f2c84b" },
+    "acoustic": { "label": "Sound insulation", "label_he": "בידוד אקוסטי", "color": "#e58e3a" },
+    "aluminium": { "label": "Aluminium", "label_he": "אלומיניום", "color": "#86aac6" },
+    "steel": { "label": "Steel", "label_he": "פלדה", "color": "#35597a" },
+    "glass": { "label": "Glass", "label_he": "זכוכית", "color": "#a9e0e8" },
+    "timber": { "label": "Timber", "label_he": "עץ", "color": "#b27a45" },
+    "plaster": { "label": "Plaster and gypsum board", "label_he": "טיח וגבס", "color": "#eebdaa" },
+    "membrane": { "label": "Membranes and flashing", "label_he": "איטום", "color": "#33333d" },
+    "rubber": { "label": "Rubber and sealant", "label_he": "גומי וחומר איטום", "color": "#86526f" },
+    "textile": { "label": "Fabric and carpet", "label_he": "בד ושטיח", "color": "#c98fc0" },
+    "pipes": { "label": "Pipes", "label_he": "צנרת", "color": "#d64a3a" },
+    "gravel": { "label": "Gravel", "label_he": "חצץ", "color": "#978a76" },
+    "tiles": { "label": "Roof tiles", "label_he": "רעפים", "color": "#c4603f" },
+    "asphalt": { "label": "Asphalt", "label_he": "אספלט", "color": "#5b5e63" },
+    "soil": { "label": "Soil", "label_he": "אדמה", "color": "#76553a" },
+    "plants": { "label": "Planting", "label_he": "צמחייה", "color": "#7bab55" }
+  }
+}

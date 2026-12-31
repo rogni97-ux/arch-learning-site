@@ -116,24 +116,40 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   The camera turns smoothly to the new direction and keeps the current framing.
 - **Section** (`js/section.js`): cuts the model like a drawing section. Choose a
   plan cut, front–back or left–right, slide the cut through the model, and flip to
-  keep the other half. Cut surfaces are filled black and outlined in white.
+  keep the other half. Cut surfaces are filled with the colour of their
+  material and outlined in black; the legend names the materials.
   When you pick a direction, the half nearer to you is removed, so the cut faces you.
-  The black fill only works on closed solids: a part modelled as a single sheet
-  (like glass, marked `"material": "glass"` in `models.json`) gets an outline but no
-  fill. If a solid shows stray black, it has a missing face in the 3D file.
+  What each layer is made of is its `"material"` in `models.json`; the colours are in
+  `content/materials.json`. The fill only works on closed solids: glass outside the
+  Detail models is a single sheet, so it gets an outline but no fill. If a solid
+  shows stray colour, it has a missing face in the 3D file.
 - **X-ray slider:** how visible the rest of the model stays when a part or group
   is isolated. Remembered between visits.
-- **Colour by system / discipline:** paints every part in its group's colour, with
-  a legend above the bar and colour dots next to the group names. Colours come
+- **Colours:** paints the whole model, by material (`content/materials.json`) or by
+  system / discipline; choose in the legend above the bar. The group colours come
   from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
   set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
-- **Labels:** up to eight name tags pinned to visible points of the parts on
-  screen (all parts, or the selected group). Click a tag to open the part.
+- **Labels:** every part that can be seen from here gets its name beside the
+  model, with a line to a dot on the part (all parts, or the selected group).
+  Click a name to open the part. On a phone the parts get numbers and the names
+  are listed under the model.
+- **Take apart** (`js/explode.js`): a slider that pulls the layers of a detail away
+  from each other. Which way and how far each layer goes is written in
+  `content/explode.json`, one line per layer; a line can also pick objects by the
+  name they have in Rhino ("Roof insulation"), so one layer can go two ways. If you
+  rename such an object in Rhino, change the name there too. Models that are not in
+  that file have no Take apart button.
+- **Layer switches:** the eye next to a part or a group in the parts list takes it
+  out of the model, so you can see what is behind it. "Show all layers" under the
+  list brings everything back. Opening a hidden part from a link shows it again.
 - **Links in articles that point at the model** (e.g. `[load-bearing walls](#/Construction/Walls)`)
   get a small ● and a dashed underline; hovering one highlights that part.
 - **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
 - **Previous / next part** at the end of each article walks through the model in
   the order of the parts list.
+- **On a phone** the article is a sheet over the lower half of the screen, so the
+  part stays in view. Drag its grip up to read on the whole screen, or down to put
+  it away (`js/drawers.js`).
 - While an article is open the parts list folds away so the model has room;
   the list button in the rail brings it back. The model is centred in the space
   left free between the panels.
@@ -238,14 +254,15 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
 
 ## 7. Changing the look
 
-- The site is black and white, like an architectural drawing; the one colour
-  is the deep blue of a selection. Model and highlights: the `COLORS` block at
-  the top of `js/model-kit.js`. "Colour by system" uses the solid colours in
+- The site is black and white, like an architectural drawing; the only colours
+  are the deep blue of a selection and the materials in a section cut or with the
+  Colours button (`content/materials.json`). Model and highlights: the `COLORS` block at
+  the top of `js/model-kit.js`. "By system" uses the solid colours in
   `PALETTE` in `js/main.js`.
 - The grey behind the 3D models: `--view-bg` at the top of `css/base.css`.
 - How fast buttons move: `--quick`, `--smooth` and `--ease` in the same place.
-- Thick outlines around every object: `js/ink.js`; their widths are `INK_WIDTH`
-  (against the background) and `INK_INNER` (between objects) in `js/main.js`. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
+- Thick outlines around every object: `js/ink.js`; their widths, for
+  phones and larger screens, are in `inkWidths` there. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
 - Labels beside the model with leader lines: section 11 of `js/main.js`.
 - Fonts: Assistant (text) and Heebo (titles, labels), both for English and
   Hebrew, stored in `fonts/` and loaded by `css/fonts.css`.
