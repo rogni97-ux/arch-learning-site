@@ -16,9 +16,9 @@ export const COLORS = {
   background: cssColour('--view-bg'),
   model:      0xffffff,  // surfaces, windows too
   edges:      0x111111,  // thin lines on every sharp edge
-  selected:   0x10069f,  // deep blue, rgb(16, 6, 159): what is selected
-  hover:      0x9d98d9,  // light blue: the part under the mouse
-  marked:     0xdedcf5,  // very light blue: parts with something to read (student lesson)
+  selected:   0x2438e0,  // blue, the same as --select in css/base.css: what is selected
+  hover:      0xb0b7f4,  // light blue: the part under the mouse
+  marked:     0xe0e3fc,  // very light blue: parts with something to read (student lesson)
   faded:      0x858585,  // lines while the section cut is on, so the cut stands out
   onSelected: 0xffffff,  // inner lines of a selected (blue) object
 };

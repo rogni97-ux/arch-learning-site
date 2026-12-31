@@ -88,7 +88,8 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
 
 - **Hover:** every mouse move, the program shoots an invisible ray from the
   camera through the mouse into the scene ("raycasting") and asks which surface
-  it hits first. That part turns light blue.
+  it hits first. That part turns light blue; with
+  Colours on it keeps its colour and the others turn paler.
 - **Click:** the program changes the web address to e.g. `#/building/Envelope/Windows`.
 - **Sidebar layout:** fixed to the left edge is a narrow column of icons (models,
   "Browse by" lists, show/hide list, reset). Hovering it widens it to show the
@@ -103,12 +104,12 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   `#/building/disciplines/Fire-safety` (a group). Older short links like
   `#/Envelope/Windows` and `#/Construction` still work.
 - **The address drives everything:** when the address changes, the program
-  colours that part deep blue, makes all others almost transparent ("ghost"),
+  colours that part blue, makes all others almost transparent ("ghost"),
   moves the camera to frame it, and loads the article.
 - **Zoom to element:** clicking a part in 3D zooms smoothly to the element
   you clicked (one window, one balcony). Choosing from the sidebar list shows
   the whole layer instead. Only the clicked object (the whole
-  polysurface) turns deep blue (rgb 16, 6, 159); the rest of its layer stays white (`COLORS` in `js/model-kit.js`). Closing
+  polysurface) turns blue (`#2438e0`); the rest of its layer stays white (`COLORS` in `js/model-kit.js`). Closing
   the article zooms back out. You can tune
   how close it gets with `FOCUS_MARGIN` and `MIN_FOCUS_SIZE` in `js/main.js`. Because it is in the
   address, you can copy a link to a specific part and share it, and articles
@@ -134,6 +135,8 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   system / discipline; choose in the legend above the bar. The group colours come
   from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
   set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
+  While it is on, a picked part keeps its own colour instead of turning blue: the
+  rest fades, and its lines take a darker shade of its colour (`paint()` in `js/main.js`).
 - **Labels:** every part that can be seen from here gets its name beside the
   model, with a line to a dot on the part (all parts, or the selected group).
   Click a name to open the part. When you zoom in, only the parts in the
@@ -266,7 +269,7 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
 ## 7. Changing the look
 
 - The site is black and white, like an architectural drawing; the only colours
-  are the deep blue of a selection and the materials in a section cut or with the
+  are the blue of a selection (`--select` in `css/base.css`, `selected` in `COLORS`) and the materials in a section cut or with the
   Colours button (`content/materials.json`). Model and highlights: the `COLORS` block at
   the top of `js/model-kit.js`. "By system" uses the solid colours in
   `PALETTE` in `js/main.js`.
