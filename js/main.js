@@ -1317,11 +1317,13 @@ function moveLabels() {
   const bottom = phone ? fa.B - 20 : innerHeight - 90;
   for (const side of ['left', 'right']) {
     const col = items.filter(it => it.side === side).sort((p, q) => p.y - q.y);
+    // On a low phone screen the numbers stand closer, down to just not touching.
+    const row = phone ? Math.max(25, Math.min(ROW, (bottom - topOf(side)) / Math.max(1, col.length - 1))) : ROW;
     // Each name level with its dot, pushed apart so none overlap,
     // then the whole column lifted back if it ran off the bottom.
     let y = -Infinity;
-    for (const it of col) { it.ly = Math.max(it.y, y + ROW, topOf(side)); y = it.ly; }
-    for (let i = col.length - 1; i >= 0; i--) col[i].ly = Math.min(col[i].ly, i < col.length - 1 ? col[i + 1].ly - ROW : bottom);
+    for (const it of col) { it.ly = Math.max(it.y, y + row, topOf(side)); y = it.ly; }
+    for (let i = col.length - 1; i >= 0; i--) col[i].ly = Math.min(col[i].ly, i < col.length - 1 ? col[i + 1].ly - row : bottom);
     for (const it of col) {
       const edge = side === 'left' ? leftEdge : rightEdge;
       const dir = side === 'left' ? 1 : -1;       // from the name towards the model
