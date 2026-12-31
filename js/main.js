@@ -29,8 +29,7 @@ translatePage(); // interface text in the chosen language, right-to-left for Heb
 // "Colour by system / discipline": each group gets its own solid colour,
 // in this order. A "color" in taxonomies.json is ignored.
 const PALETTE = [0x3f7fbf, 0x2e9b78, 0xb56f9a, 0xc9b84a, 0x58a6c9, 0x8d76c4, 0x6fae6a, 0x9a9a9a];
-const INK_WIDTH = 4.5;   // CSS pixels: the thick outline where the model meets the background
-const INK_INNER = 1;     // CSS pixels: the outline between two objects
+// (The line widths of the thick outline are in js/ink.js, the material colours in content/materials.json.)
 const GHOST_OPACITY = 0.06;  // default for the X-ray slider: how visible the rest stays when something is isolated
 const FOCUS_MARGIN = 2.5;    // how much surroundings to show when zoomed to a clicked element
 const MIN_FOCUS_SIZE = 6;    // metres: never zoom closer than this
@@ -67,9 +66,9 @@ controls.enableDamping = true;      // smooth, slightly "heavy" orbit
 controls.maxPolarAngle = Math.PI / 2; // don't go below the ground (exactly level is allowed, for elevations)
 
 // Section cut tool (see js/section.js); switched on from the bottom bar.
-const section = createSection(renderer, scene);
+const section = createSection(renderer, scene, key => partColor(key));
 // Thick outlines around every object (js/ink.js), drawn after the model.
-const ink = createInk(renderer, { width: INK_WIDTH, innerWidth: INK_INNER });
+const ink = createInk(renderer);
 // What gets a thick outline: every surface on screen that is not see-through.
 const inkTargets = () => cur ? Object.values(cur.parts).map(p => p.mesh).filter(m => m.visible && !m.material[0].transparent) : [];
 function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTargets()); }
@@ -78,7 +77,8 @@ function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTar
 // content/models.json   : every model, its layers, and each layer's systems/disciplines
 // content/taxonomies.json : the lists of systems, disciplines… (the "Browse by" options)
 // content/explode.json  : how the layers of a detail move apart
-const [settings, TAX, EXPLODE] = await Promise.all(['content/models.json', 'content/taxonomies.json', 'content/explode.json'].map(getJSON));
+// content/materials.json: the colour of each material
+const [settings, TAX, EXPLODE, { materials: MATERIALS }] = await Promise.all(['content/models.json', 'content/taxonomies.json', 'content/explode.json', 'content/materials.json'].map(getJSON));
 const MODELS = settings.models;
 // Scales, from far to close: City > Building > Floor > Detail. Each model
 // belongs to one ("level" in models.json); the zoom buttons step between them.
@@ -102,7 +102,8 @@ let apart = 0;        // how far the model is taken apart, 0..1 (kept when switc
 let browseBy = 'systems'; // which taxonomy the sidebar is grouped by
 // Viewer settings remembered between visits (see section 10).
 let ghostOpacity = store.get('xray', GHOST_OPACITY); // X-ray slider
-let colourMode = store.get('colourMode', false);     // colour every part by its group
+let colourMode = store.get('colourMode', false);     // colour every part…
+let colourBy = store.get('colourBy') === 'groups' ? 'groups' : 'materials'; // …by its material or by its group
 let labelsOn = store.get('labels', false);           // name tags pinned to parts (off until switched on)
 if (TAX[store.get('browseBy')]) browseBy = store.get('browseBy');
 
@@ -173,7 +174,7 @@ async function loadModel(id) {
     [...byElement.keys()].forEach((o, i) => (elements[i].name = o.userData.name ?? o.name ?? ''));
     // Two materials each: [0] the layer, [1] the clicked element (see paint()).
     const mesh = new THREE.Mesh(surface, [surfaceMaterial(), surfaceMaterial()]);
-    mesh.userData = { noCap: cfg.layers[key].material === 'glass' }; // glass panes are sheets: no section fill
+    mesh.userData = { noCap: cfg.layers[key].material === 'glass' && cfg.level !== 'detail' }; // glass panes of whole buildings are sheets: no section fill
     const lines = new THREE.LineSegments(lineGeo, [lineMaterial(), lineMaterial()]);
     root.add(mesh, lines);
     setFocusRange(mesh, null);
@@ -305,7 +306,13 @@ const termLabel = (tax, term) => L(TAX[tax]?.terms[term]) || term;
 function labelOf(key) { return L(cur.cfg.layers[key]) || key; }
 // "Colour by group": each group gets the next solid colour in PALETTE.
 const termColor = (tax, term) => PALETTE[Object.keys(TAX[tax].terms).indexOf(term) % PALETTE.length];
-const partColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
+const groupColor = key => { const t = termsOf(key, browseBy)[0]; return t ? termColor(browseBy, t) : null; };
+// The colour of a part's material (models.json says which, materials.json its colour).
+const materialColor = key => { const m = MATERIALS[cur.cfg.layers[key]?.material]; return m ? parseInt(m.color.slice(1), 16) : null; };
+// The section cut always shows colours: the materials, unless "by system" is on.
+const partColor = key => colourMode && colourBy === 'groups' ? groupColor(key) : materialColor(key);
+// Colours on screen now: on the whole model, or only where it is cut.
+const coloursShown = () => colourMode || (section.on && section.fill);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 function boxOf(keys) {
   const b = new THREE.Box3();
@@ -337,11 +344,18 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
   // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
   const dist = sizeOf(cur.box) * 2;
+  fitted = zoom;
   const to = { target: center, dir, dist, zoom };
   if (!animate || reduceMotion()) { anim = null; applyCam(to); return scheduleLabels(); }
   const from = { target: controls.target.clone(), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom };
   // Turn the viewing direction along the shortest arc (works even for front -> back).
   anim = { from, to, t: 0, turn: new THREE.Quaternion().setFromUnitVectors(from.dir, dir) };
+}
+// The legend or a bar came or went: fit the model to the room that is left,
+// unless the reader has zoomed to something themselves.
+let fitted = 0; // the zoom of the last fit
+function refit() {
+  if (anim || Math.abs(camera.zoom / fitted - 1) < 0.02) frame(currentBox());
 }
 // How wide and high a box looks from a direction, in units of the model.
 function seenSize(box, dir) {
@@ -376,7 +390,9 @@ function freeArea(final = false) {
     if (!open) for (const el of bottomBars) if (!el.hidden) B = Math.min(B, el.getBoundingClientRect().top || B);
     return { L: 0, R: w, T: 0, B };
   }
-  const T = 0, B = innerHeight;
+  // The colour legend stands under the model: keep the model above it.
+  const legend = document.getElementById('legend');
+  const T = 0, B = legend.hidden ? innerHeight : legend.getBoundingClientRect().top;
   // The rail and list are on the left (on the right in Hebrew), the article
   // on the other side.
   const side = document.getElementById('sidebar').getBoundingClientRect();
@@ -467,6 +483,7 @@ function pickAt({ clientX, clientY }) {
   return pickElement(raycaster.ray, parts, { accept: section.keeps }); // skip what the section cut has hidden
 }
 
+const WHITE = new THREE.Color(0xffffff);
 // Re-colour every mesh based on the current hover / selection / view mode.
 function paint() {
   invalidate(); // colours changed: draw a new frame
@@ -492,6 +509,8 @@ function paint() {
         else {
           const base = colourMode ? partColor(key) ?? COLORS.model : COLORS.model;
           mat.color.setHex(blue ? COLORS.selected : isHover ? COLORS.hover : base);
+          // Paler behind a cut, so the cut itself stands out.
+          if (colourMode && section.on && !blue && !isHover) mat.color.lerp(WHITE, 0.6);
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
         if (mat.transparent !== !!ghost) mat.needsUpdate = true;
@@ -1017,7 +1036,7 @@ xray.value = Math.round(ghostOpacity * 100);
 xray.oninput = () => { ghostOpacity = Math.max(0.01, xray.value / 100); store.set('xray', ghostOpacity); paint(); };
 
 const colourBtn = document.getElementById('colour-mode');
-colourBtn.onclick = () => { colourMode = !colourMode; store.set('colourMode', colourMode); updateToolbar(); paint(); };
+colourBtn.onclick = () => { colourMode = !colourMode; store.set('colourMode', colourMode); updateToolbar(); paint(); refit(); };
 const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => {
   labelsOn = !labelsOn; store.set('labels', labelsOn); updateToolbar(); scheduleLabels();
@@ -1066,7 +1085,7 @@ doodleBtn.onclick = () => doodle.toggle();
 const sectionBtn = document.getElementById('section-toggle');
 const sectionBar = document.getElementById('section-bar');
 sectionBtn.innerHTML = `${icon('section')}<span>${tr('section')}</span>`;
-sectionBtn.onclick = () => { section.setOn(!section.on); updateToolbar(); paint(); scheduleLabels(); };
+sectionBtn.onclick = () => { section.setOn(!section.on); updateToolbar(); paint(); refit(); scheduleLabels(); };
 const cutAxis = document.getElementById('cut-axis');
 // Three compact buttons named the way architects name axes (Z is up),
 // each with an arrow showing which way the cut moves. The full name is the tooltip.
@@ -1088,13 +1107,12 @@ cutFlip.innerHTML = `${icon('flip')}<span>${tr('cutFlip')}</span>`;
 cutFlip.onclick = () => { section.flip(); scheduleLabels(); };
 const cutFill = document.getElementById('cut-fill');
 cutFill.innerHTML = `${icon('fill')}<span>${tr('cutFill')}</span>`;
-cutFill.onclick = () => { section.setFill(!section.fill); store.set('cutFill', section.fill); updateToolbar(); invalidate(); };
+cutFill.onclick = () => { section.setFill(!section.fill); store.set('cutFill', section.fill); updateToolbar(); invalidate(); refreshLabels(); };
 section.setFill(store.get('cutFill', true));
 
 // Button states, the colour legend, and colour dots next to the group titles.
 function updateToolbar() {
-  // (On a phone the short name is shown, see css/explore.css.)
-  colourBtn.innerHTML = `${icon('palette')}<span class="long">${esc(tr('colourBy', L(TAX[browseBy]).toLowerCase()))}</span><span class="short">${esc(tr('coloursShort'))}</span>`;
+  colourBtn.innerHTML = `${icon('palette')}<span>${esc(tr('coloursShort'))}</span>`;
   if (cur && !cur.canExplode) explodeOpen = false;
   explodeBtn.hidden = !cur?.canExplode;
   explodeBtn.classList.toggle('on', explodeOpen);
@@ -1107,7 +1125,7 @@ function updateToolbar() {
   labelsBtn.innerHTML = `${icon('tag')}<span>${tr('labels')}</span>`;
   labelsBtn.classList.toggle('on', labelsOn);
   labelsBtn.setAttribute('aria-pressed', labelsOn);
-  document.body.classList.toggle('colour-mode', colourMode);
+  document.body.classList.toggle('colour-mode', colourMode && colourBy === 'groups'); // colour dots in the parts list
   sectionBtn.classList.toggle('on', section.on);
   sectionBtn.setAttribute('aria-pressed', section.on);
   sectionBar.hidden = !section.on || doodle.on;
@@ -1119,11 +1137,25 @@ function updateToolbar() {
   cutFill.setAttribute('aria-pressed', section.fill);
   cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
   const legend = document.getElementById('legend');
-  if (!colourMode || !cur) { legend.hidden = true; return; }
-  const used = Object.keys(TAX[browseBy].terms).filter(t => Object.keys(cur.parts).some(k => termsOf(k, browseBy)[0] === t));
-  legend.innerHTML = used.map(t => `<span><i style="background:${hex(termColor(browseBy, t))}"></i>${esc(termLabel(browseBy, t))}</span>`).join('');
-  legend.hidden = !used.length;
+  legend.hidden = !cur || doodle.on || !coloursShown();
+  if (legend.hidden) return;
+  const byGroup = colourMode && colourBy === 'groups', keys = Object.keys(cur.parts);
+  const items = byGroup
+    ? Object.keys(TAX[browseBy].terms).filter(t => keys.some(k => termsOf(k, browseBy)[0] === t)).map(t => [hex(termColor(browseBy, t)), termLabel(browseBy, t)])
+    : Object.entries(MATERIALS).filter(([id]) => keys.some(k => cur.cfg.layers[k].material === id)).map(([, m]) => [m.color, L(m)]);
+  // With the whole model coloured: choose between materials and systems.
+  const choice = !colourMode ? '' : `<div class="tb-group">${[['materials', tr('byMaterial')], ['groups', tr('colourBy', L(TAX[browseBy]).toLowerCase())]]
+    .map(([id, text]) => `<button type="button" data-by="${id}" class="${id === colourBy ? 'on' : ''}" aria-pressed="${id === colourBy}">${esc(text)}</button>`).join('')}</div>`;
+  legend.innerHTML = choice + `<div class="items">${items.map(([c, text]) => `<span><i style="background:${c}"></i>${esc(text)}</span>`).join('')}</div>`;
 }
+document.getElementById('legend').onclick = e => {
+  const by = e.target.closest('[data-by]')?.dataset.by;
+  if (!by || by === colourBy) return;
+  colourBy = by;
+  store.set('colourBy', by);
+  updateToolbar();
+  paint();
+};
 
 // ---------- 11. Labels beside the model, with leader lines ----------
 // Like the callouts on a drawing: every part that can be seen gets its name,
@@ -1141,7 +1173,7 @@ function scheduleLabels() { clearTimeout(labelTimer); labelTimer = setTimeout(pl
 // (redoing them on every hover would make them flicker).
 let labelSig = '';
 function refreshLabels() {
-  const sig = labelKeys().join('|') + colourMode;
+  const sig = labelKeys().join('|') + colourMode + colourBy + coloursShown();
   if (sig !== labelSig) { labelSig = sig; scheduleLabels(); }
 }
 controls.addEventListener('end', scheduleLabels);
@@ -1223,7 +1255,7 @@ function placeLabels() {
     labelsEl.appendChild(el);
     if (phone) {
       el.setAttribute('aria-label', labelOf(key));
-      rows.push(make(`<b>${n}</b><span>${esc(labelOf(key))}</span>`));
+      rows.push(make(`<b>${n}</b>${coloursShown() ? `<i class="mat" style="background:${hex(partColor(key) ?? COLORS.model)}"></i>` : ''}<span>${esc(labelOf(key))}</span>`));
     }
     anchors.push({ key, point, move, at: cur.explode, el, row: rows.at(-1) });
   }

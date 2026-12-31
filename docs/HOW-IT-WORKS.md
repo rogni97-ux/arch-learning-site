@@ -116,15 +116,17 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   The camera turns smoothly to the new direction and keeps the current framing.
 - **Section** (`js/section.js`): cuts the model like a drawing section. Choose a
   plan cut, front–back or left–right, slide the cut through the model, and flip to
-  keep the other half. Cut surfaces are filled black and outlined in white.
+  keep the other half. Cut surfaces are filled with the colour of their
+  material and outlined in black; the legend names the materials.
   When you pick a direction, the half nearer to you is removed, so the cut faces you.
-  The black fill only works on closed solids: a part modelled as a single sheet
-  (like glass, marked `"material": "glass"` in `models.json`) gets an outline but no
-  fill. If a solid shows stray black, it has a missing face in the 3D file.
+  What each layer is made of is its `"material"` in `models.json`; the colours are in
+  `content/materials.json`. The fill only works on closed solids: glass outside the
+  Detail models is a single sheet, so it gets an outline but no fill. If a solid
+  shows stray colour, it has a missing face in the 3D file.
 - **X-ray slider:** how visible the rest of the model stays when a part or group
   is isolated. Remembered between visits.
-- **Colour by system / discipline:** paints every part in its group's colour, with
-  a legend above the bar and colour dots next to the group names. Colours come
+- **Colours:** paints the whole model, by material (`content/materials.json`) or by
+  system / discipline; choose in the legend above the bar. The group colours come
   from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
   set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
 - **Labels:** every part that can be seen from here gets its name beside the
@@ -252,14 +254,15 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
 
 ## 7. Changing the look
 
-- The site is black and white, like an architectural drawing; the one colour
-  is the deep blue of a selection. Model and highlights: the `COLORS` block at
-  the top of `js/model-kit.js`. "Colour by system" uses the solid colours in
+- The site is black and white, like an architectural drawing; the only colours
+  are the deep blue of a selection and the materials in a section cut or with the
+  Colours button (`content/materials.json`). Model and highlights: the `COLORS` block at
+  the top of `js/model-kit.js`. "By system" uses the solid colours in
   `PALETTE` in `js/main.js`.
 - The grey behind the 3D models: `--view-bg` at the top of `css/base.css`.
 - How fast buttons move: `--quick`, `--smooth` and `--ease` in the same place.
-- Thick outlines around every object: `js/ink.js`; their widths are `INK_WIDTH`
-  (against the background) and `INK_INNER` (between objects) in `js/main.js`. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
+- Thick outlines around every object: `js/ink.js`; their widths, for
+  phones and larger screens, are in `inkWidths` there. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
 - Labels beside the model with leader lines: section 11 of `js/main.js`.
 - Fonts: Assistant (text) and Heebo (titles, labels), both for English and
   Hebrew, stored in `fonts/` and loaded by `css/fonts.css`.

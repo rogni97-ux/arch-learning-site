@@ -1,5 +1,5 @@
 {
-  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md. 'level' puts a model under one of the 'levels' (City, Building, Floor, Detail); the rail shows one button per level, with a menu when a level has more than one model. The zoom buttons move between levels in this order. 'variant' links models that show the same thing built differently (e.g. aluminium or stone facade): models with the same variant 'group' get a switch at the top of the sidebar, captioned by that group under 'variants'.",
+  "_help": "Every 3D model on the site. Keys under 'models' are the model IDs used in links (#/building/Envelope/Windows): short, lowercase, never renamed. Under 'layers', each key is 'Group/Layer' exactly as named in the model file. A part can belong to several systems and disciplines (term IDs from content/taxonomies.json). 'label_he' is the Hebrew name. 'icon' is a name from js/icons.js. 'article' is the Markdown file in content/articles, without .md. 'level' puts a model under one of the 'levels' (City, Building, Floor, Detail); the rail shows one button per level, with a menu when a level has more than one model. The zoom buttons move between levels in this order. 'variant' links models that show the same thing built differently (e.g. aluminium or stone facade): models with the same variant 'group' get a switch at the top of the sidebar, captioned by that group under 'variants'. 'material' is what the layer is made of (an ID from content/materials.json): it gives the layer its colour in the section cut and with the Colours button.",
   "default": "building",
   "levels": {
     "city": {
@@ -47,7 +47,8 @@
           "disciplines": [
             "Landscape",
             "Urban-planning"
-          ]
+          ],
+          "material": "soil"
         },
         "Infrastructure/Streets": {
           "label": "Streets",
@@ -60,7 +61,8 @@
           "disciplines": [
             "Transportation",
             "Urban-planning"
-          ]
+          ],
+          "material": "asphalt"
         },
         "Buildings/Residential": {
           "label": "Residential buildings",
@@ -72,7 +74,8 @@
           "disciplines": [
             "Architecture",
             "Urban-planning"
-          ]
+          ],
+          "material": "concrete"
         },
         "Buildings/Public": {
           "label": "Public building",
@@ -84,7 +87,8 @@
           "disciplines": [
             "Architecture",
             "Urban-planning"
-          ]
+          ],
+          "material": "stone"
         },
         "Landscape/Park": {
           "label": "Park",
@@ -96,7 +100,8 @@
           "disciplines": [
             "Landscape",
             "Urban-planning"
-          ]
+          ],
+          "material": "plants"
         },
         "Landscape/Trees": {
           "label": "Trees",
@@ -107,7 +112,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "plants"
         }
       },
       "level": "city"
@@ -133,7 +139,8 @@
           "disciplines": [
             "Structural-engineering",
             "Fire-safety"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -144,7 +151,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Columns": {
           "label": "Columns",
@@ -155,7 +163,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Envelope/Curtain-wall": {
           "label": "Curtain wall",
@@ -180,7 +189,8 @@
           "disciplines": [
             "Electricity",
             "Plumbing"
-          ]
+          ],
+          "material": "steel"
         }
       }
     },
@@ -202,7 +212,8 @@
             "Architecture",
             "Fire-safety",
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Circulation/Floors": {
           "label": "Floor slabs",
@@ -215,7 +226,8 @@
           "disciplines": [
             "Structural-engineering",
             "Building-physics"
-          ]
+          ],
+          "material": "concrete"
         },
         "Circulation/Balcony": {
           "label": "Balconies",
@@ -228,7 +240,8 @@
           "disciplines": [
             "Architecture",
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Construction/Walls": {
           "label": "Load-bearing walls",
@@ -239,7 +252,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Envelope/Windows": {
           "label": "Windows",
@@ -264,7 +278,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "stone"
         }
       },
       "note": "Residential, 8 floors",
@@ -292,7 +307,8 @@
           "disciplines": [
             "Architecture",
             "Structural-engineering"
-          ]
+          ],
+          "material": "plaster"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -303,7 +319,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Envelope/Roof": {
           "label": "Pitched roof",
@@ -315,7 +332,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "tiles"
         },
         "Envelope/Windows": {
           "label": "Windows",
@@ -339,7 +357,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "plants"
         },
         "Site/Fence": {
           "label": "Fence",
@@ -351,7 +370,8 @@
           "disciplines": [
             "Landscape",
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         }
       }
     },
@@ -375,7 +395,8 @@
           "disciplines": [
             "Structural-engineering",
             "Architecture"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -386,7 +407,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Envelope/Roof": {
           "label": "Deep roof",
@@ -398,7 +420,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "steel"
         },
         "Envelope/Glazing": {
           "label": "Glazing",
@@ -423,7 +446,8 @@
           "disciplines": [
             "Architecture",
             "Fire-safety"
-          ]
+          ],
+          "material": "timber"
         },
         "Circulation/Ramp": {
           "label": "Ramp",
@@ -436,7 +460,8 @@
             "Architecture",
             "Fire-safety",
             "Accessibility"
-          ]
+          ],
+          "material": "concrete"
         },
         "Site/Plaza": {
           "label": "Plaza",
@@ -448,7 +473,8 @@
           "disciplines": [
             "Landscape",
             "Urban-planning"
-          ]
+          ],
+          "material": "stone"
         }
       }
     },
@@ -471,7 +497,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "screed"
         },
         "Structure/Walls": {
           "label": "Outer walls",
@@ -484,7 +511,8 @@
           "disciplines": [
             "Structural-engineering",
             "Architecture"
-          ]
+          ],
+          "material": "concrete"
         },
         "Envelope/Windows": {
           "label": "Windows",
@@ -511,7 +539,8 @@
           "disciplines": [
             "Architecture",
             "Fire-safety"
-          ]
+          ],
+          "material": "concrete"
         },
         "Interior/Partitions": {
           "label": "Partitions",
@@ -522,7 +551,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "plaster"
         },
         "Interior/Furniture": {
           "label": "Furniture",
@@ -533,7 +563,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         }
       }
     },
@@ -561,7 +592,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "aluminium"
         },
         "Envelope/Anchors": {
           "label": "Cladding anchors and brackets",
@@ -573,7 +605,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "steel"
         },
         "Envelope/Insulation": {
           "label": "Mineral wool insulation",
@@ -584,7 +617,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "mineral-wool"
         },
         "Envelope/Waterproofing": {
           "label": "Flashing and membrane",
@@ -595,7 +629,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "membrane"
         },
         "Envelope/Timber": {
           "label": "Timber",
@@ -606,7 +641,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Envelope/Plaster": {
           "label": "Plaster",
@@ -617,7 +653,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "plaster"
         },
         "Envelope/Window": {
           "label": "Window frame",
@@ -629,7 +666,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "aluminium"
         },
         "Envelope/Glass": {
           "label": "Glass",
@@ -653,7 +691,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "aluminium"
         },
         "Structure/Concrete-wall": {
           "label": "Concrete wall",
@@ -664,7 +703,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -675,7 +715,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Steel-frame": {
           "label": "Steel frame",
@@ -686,7 +727,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "steel"
         },
         "Roof/Gravel": {
           "label": "Roof gravel",
@@ -697,7 +739,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "gravel"
         },
         "Interior/Flooring": {
           "label": "Oak parquet",
@@ -708,7 +751,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Interior/Screed": {
           "label": "Screed",
@@ -719,7 +763,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "screed"
         },
         "Interior/Sound-insulation": {
           "label": "Sound insulation",
@@ -730,7 +775,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "acoustic"
         },
         "Interior/Ceiling": {
           "label": "Ceiling board",
@@ -741,7 +787,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "plaster"
         },
         "Technical/Pipes": {
           "label": "Heating pipes",
@@ -752,7 +799,8 @@
           ],
           "disciplines": [
             "Plumbing"
-          ]
+          ],
+          "material": "pipes"
         }
       }
     },
@@ -780,7 +828,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "stone"
         },
         "Envelope/Anchors": {
           "label": "Stone anchors and brackets",
@@ -792,7 +841,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "steel"
         },
         "Envelope/Sealant": {
           "label": "Joint sealant",
@@ -803,7 +853,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "rubber"
         },
         "Envelope/Insulation": {
           "label": "Mineral wool insulation",
@@ -814,7 +865,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "mineral-wool"
         },
         "Envelope/Waterproofing": {
           "label": "Flashing and membrane",
@@ -825,7 +877,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "membrane"
         },
         "Envelope/Timber": {
           "label": "Timber",
@@ -836,7 +889,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Envelope/Plaster": {
           "label": "Plaster",
@@ -847,7 +901,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "plaster"
         },
         "Envelope/Window": {
           "label": "Window frame",
@@ -859,7 +914,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "aluminium"
         },
         "Envelope/Glass": {
           "label": "Glass",
@@ -882,7 +938,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "rubber"
         },
         "Envelope/Blind": {
           "label": "Sun blind",
@@ -894,7 +951,8 @@
           "disciplines": [
             "Architecture",
             "Building-physics"
-          ]
+          ],
+          "material": "textile"
         },
         "Envelope/Railing": {
           "label": "Railing",
@@ -905,7 +963,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "steel"
         },
         "Structure/Concrete-wall": {
           "label": "Concrete wall",
@@ -916,7 +975,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -927,7 +987,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Structure/Steel-frame": {
           "label": "Steel frame",
@@ -938,7 +999,8 @@
           ],
           "disciplines": [
             "Structural-engineering"
-          ]
+          ],
+          "material": "steel"
         },
         "Infrastructure/Drainage": {
           "label": "Gutter",
@@ -950,7 +1012,8 @@
           ],
           "disciplines": [
             "Plumbing"
-          ]
+          ],
+          "material": "aluminium"
         },
         "Landscape/Grass": {
           "label": "Grass",
@@ -961,7 +1024,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "plants"
         },
         "Site/Soil": {
           "label": "Soil",
@@ -972,7 +1036,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "soil"
         },
         "Interior/Flooring": {
           "label": "Carpet",
@@ -983,7 +1048,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "textile"
         },
         "Interior/Screed": {
           "label": "Screed",
@@ -994,7 +1060,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "screed"
         },
         "Interior/Sound-insulation": {
           "label": "Sound insulation",
@@ -1005,7 +1072,8 @@
           ],
           "disciplines": [
             "Building-physics"
-          ]
+          ],
+          "material": "acoustic"
         },
         "Interior/Ceiling": {
           "label": "Ceiling board",
@@ -1016,7 +1084,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "plaster"
         },
         "Technical/Pipes": {
           "label": "Heating pipes",
@@ -1027,7 +1096,8 @@
           ],
           "disciplines": [
             "Plumbing"
-          ]
+          ],
+          "material": "pipes"
         }
       }
     },
@@ -1051,7 +1121,8 @@
             "Architecture",
             "Structural-engineering",
             "Fire-safety"
-          ]
+          ],
+          "material": "concrete"
         },
         "Stair/Landing": {
           "label": "Landing",
@@ -1064,7 +1135,8 @@
           "disciplines": [
             "Architecture",
             "Structural-engineering"
-          ]
+          ],
+          "material": "concrete"
         },
         "Stair/Handrail": {
           "label": "Handrail",
@@ -1076,7 +1148,8 @@
           "disciplines": [
             "Architecture",
             "Fire-safety"
-          ]
+          ],
+          "material": "steel"
         },
         "Structure/Slabs": {
           "label": "Floor slabs",
@@ -1089,7 +1162,8 @@
           "disciplines": [
             "Structural-engineering",
             "Building-physics"
-          ]
+          ],
+          "material": "concrete"
         }
       },
       "level": "detail"
@@ -1113,7 +1187,8 @@
           "disciplines": [
             "Architecture"
           ],
-          "article": "kitchens"
+          "article": "kitchens",
+          "material": "plaster"
         },
         "Interior/Base-cabinets": {
           "label": "Base cabinets",
@@ -1124,7 +1199,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Interior/Wall-cabinets": {
           "label": "Wall cabinets",
@@ -1135,7 +1211,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Interior/Worktop": {
           "label": "Worktop",
@@ -1146,7 +1223,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "stone"
         },
         "Technical/Sink-and-hood": {
           "label": "Sink and hood",
@@ -1158,7 +1236,8 @@
           "disciplines": [
             "Plumbing",
             "Electricity"
-          ]
+          ],
+          "material": "steel"
         },
         "Interior/Table": {
           "label": "Table",
@@ -1169,7 +1248,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         },
         "Interior/Chairs": {
           "label": "Chairs",
@@ -1180,7 +1260,8 @@
           ],
           "disciplines": [
             "Architecture"
-          ]
+          ],
+          "material": "timber"
         }
       }
     },
@@ -1203,7 +1284,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "soil"
         },
         "Landscape/Paving": {
           "label": "Paving",
@@ -1215,7 +1297,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "stone"
         },
         "Infrastructure/Kerb": {
           "label": "Kerb",
@@ -1226,7 +1309,8 @@
           ],
           "disciplines": [
             "Transportation"
-          ]
+          ],
+          "material": "concrete"
         },
         "Infrastructure/Drainage": {
           "label": "Drainage channel",
@@ -1238,7 +1322,8 @@
           "disciplines": [
             "Plumbing",
             "Landscape"
-          ]
+          ],
+          "material": "steel"
         },
         "Landscape/Planter": {
           "label": "Tree pit",
@@ -1249,7 +1334,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "gravel"
         },
         "Landscape/Tree": {
           "label": "Tree",
@@ -1260,7 +1346,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "plants"
         },
         "Landscape/Bench": {
           "label": "Bench",
@@ -1271,7 +1358,8 @@
           ],
           "disciplines": [
             "Landscape"
-          ]
+          ],
+          "material": "timber"
         }
       }
     }

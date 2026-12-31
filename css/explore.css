@@ -17,7 +17,7 @@ body, #viewer { background: var(--view-bg); }
   position: fixed; background: var(--paper); border: 1.5px solid var(--line); }
 
 /* All small buttons on those sheets: flat, tinted under the mouse and when on */
-#rail :is(button, a), #lod button, #toolbar button, #section-bar button, #doodle-bar button, #variant-switch button,
+#rail :is(button, a), #lod button, #toolbar button, #section-bar button, #legend button, #doodle-bar button, #variant-switch button,
 .cat-toggle, .cat-items button, .eye { border: 0; background: none; cursor: pointer; }
 #rail :is(button, a):not(.rail-brand):hover, #lod .lod-zoom:not(:disabled):hover, #toolbar button:hover, #section-bar button:hover,
 #doodle-bar button:not(:disabled, .pen-swatch):hover, #variant-switch button:hover, .cat-toggle:hover, .cat-items button:hover, .eye:hover { background: var(--tint); }
@@ -149,7 +149,6 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #explode-bar { gap: 10px; padding: 6px 14px; min-height: 42px; }
 #explode-pos { width: 260px; }
 #explode-bar output { min-width: 38px; text-align: end; font: 600 13px var(--font-head); font-variant-numeric: tabular-nums; }
-#toolbar .short { display: none; }
 #toolbar button, #section-bar button, #doodle-bar button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; white-space: nowrap; }
 #toolbar button.on, #section-bar button.on, #doodle-bar button.on { box-shadow: inset 0 -2px 0 var(--accent); }
 :is(#toolbar, #section-bar, #doodle-bar) .icon { width: 16px; height: 16px; }
@@ -161,9 +160,16 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #section-bar .axis-btn span { font-size: 15px; line-height: 1; }
 #cut-pos { width: 160px; }
 
-/* Colour by system: what each colour means */
-#legend { flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 6px 12px; max-width: 60vw; }
-#legend i, .swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; vertical-align: -1px; box-shadow: inset 0 0 0 1px #111; }
+/* What each colour means, and the choice between materials and systems */
+#legend .items { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+#legend .items span { white-space: nowrap; }
+#legend .tb-group { flex: none; }
+#legend button { height: 30px; padding: 0 10px; white-space: nowrap; }
+#legend button:hover, #legend button.on { background: var(--tint); }
+#legend button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+#legend { gap: 12px; padding: 6px 12px; width: max-content; max-width: min(1000px, calc(100vw - 440px)); }
+.panel-open #legend { max-width: min(1000px, 40vw); }
+#legend i, #label-key i, .swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; vertical-align: -1px; box-shadow: inset 0 0 0 1px #111; }
 .swatch { display: none; }
 .colour-mode .swatch { display: inline-block; }
 
@@ -298,13 +304,18 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #toolbar { gap: 0; padding: 4px; width: min(400px, calc(100vw - 2 * var(--gap))); }
   #toolbar button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; height: 52px; padding: 0 2px; font-size: 11px; line-height: 1.1; }
   #toolbar .icon { width: 20px; height: 20px; }
-  #toolbar .long { display: none; }
-  #toolbar .short { display: inline; }
   #section-bar, #explode-bar { width: min(400px, calc(100vw - 2 * var(--gap))); min-height: 50px; }
   #section-bar button { height: 38px; min-width: 34px; }
   #explode-pos { width: auto; flex: 1; height: 38px; }
   #variant-switch button { height: 40px; }
-  #legend { max-width: calc(100vw - 2 * var(--gap)); }
+  /* One row that scrolls sideways, so the legend stays low */
+  #legend { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; width: min(400px, calc(100vw - 2 * var(--gap))); max-width: none !important; }
+  #legend .items { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; gap: 14px; }
+  #legend .tb-group { padding: 0; border: 0; }
+  #legend button { flex: 1; height: 38px; }
+  #label-key i { flex: none; width: 14px; height: 14px; margin: 0; }
+  body:has(#legend:not([hidden])) #lod { margin-bottom: 40px; }
+  body:has(#legend .tb-group):has(#legend:not([hidden])) #lod { margin-bottom: 84px; }
   .tb-slider, #cut-flip span, #doodle-bar button:not(:last-child) span { display: none; }
   #section-bar { gap: 4px; }
   #cut-pos { width: auto; flex: 1 1 60px; min-width: 60px; }
