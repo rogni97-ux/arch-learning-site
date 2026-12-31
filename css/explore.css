@@ -15,19 +15,19 @@ body, #viewer { background: var(--view-bg); }
    a soft shadow. No black frames: the model is the darkest thing on screen.
    What people use all the time is fixed to the edge of the screen instead: the
    rail and the parts list on the left, and on phones the bar at the bottom. */
-#rail, #sidebar, #toolbar, #lod, #variant-switch, #legend, #section-bar, #explode-bar, #label-key, #doodle-bar, #model-menu, #welcome {
+#rail, #sidebar, #toolbar, #scale, #zoom, #variant-switch, #legend, #section-bar, #explode-bar, #label-key, #doodle-bar, #model-menu, #welcome {
   position: fixed; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); }
 
 /* All small buttons on those sheets: flat, tinted under the mouse and when on */
-#rail :is(button, a), #lod button, #toolbar button, #section-bar button, #legend button, #doodle-bar button, #variant-switch button,
+#rail :is(button, a), #scale button, #zoom button, #toolbar button, #section-bar button, #legend button, #doodle-bar button, #variant-switch button,
 .cat-toggle, .cat-items button, .eye { border: 0; background: none; cursor: pointer; }
-#rail :is(button, a):not(.rail-brand):hover, #lod .lod-zoom:not(:disabled):hover, #toolbar button:hover, #section-bar button:hover,
+#rail :is(button, a):not(.rail-brand):hover, #scale-btn:hover, #scale-menu button:not([aria-checked=true]):hover, #zoom button:not([aria-disabled=true]):hover, #toolbar button:hover, #section-bar button:hover,
 #doodle-bar button:not(:disabled, .pen-swatch):hover, #variant-switch button:hover, .cat-toggle:hover, .cat-items button:hover, .eye:hover { background: var(--tint); }
 #rail button.on, #toolbar button.on, #section-bar button.on, #doodle-bar button.on,
 #variant-switch button[aria-pressed=true] { background: var(--tint-strong); }
-#rail :is(button, a):hover > .icon, #lod button:hover > .icon, #toolbar button:hover > .icon,
+#rail :is(button, a):hover > .icon, #zoom button:not([aria-disabled=true]):hover > .icon, #toolbar button:hover > .icon,
 #section-bar button:hover > .icon, #doodle-bar button:hover > .icon { scale: 1.14; }
-#lod button:disabled, #doodle-bar button:disabled { opacity: .3; cursor: default; }
+#doodle-bar button:disabled { opacity: .3; cursor: default; }
 input[type=range] { accent-color: var(--accent); cursor: pointer; }
 
 /* ---------- Icon rail (fixed to the left edge) ----------
@@ -67,21 +67,25 @@ input[type=range] { accent-color: var(--accent); cursor: pointer; }
 #model-menu a.on { background: var(--tint-strong); }
 #model-menu small { display: block; font-size: 11px; color: var(--muted); }
 
-/* ---------- Scale ladder under the view cube ---------- */
-#lod { top: 124px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; }
-#lod button { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
-#lod .lod-step { height: 22px; }
-#lod .lod-step i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted);
-  transition: background-color var(--smooth) var(--ease), border-color var(--smooth), scale var(--smooth) var(--ease); }
-#lod .lod-step:hover i { border-color: var(--accent); scale: 1.3; }
-#lod .lod-step.on i { background: var(--accent); border-color: var(--accent); scale: 1.2; }
-/* Scale names appear beside the dots (the current one always). */
-#lod .lod-step span { position: absolute; right: 42px; top: 50%; transform: translateY(-50%); translate: 6px 0; white-space: nowrap;
-  font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--paper); opacity: 0; pointer-events: none; unicode-bidi: plaintext;
-  transition: opacity var(--smooth) var(--ease), translate var(--smooth) var(--ease); }
-#lod .lod-step.on span, #lod:hover .lod-step span { opacity: 1; translate: 0 0; }
-#lod .lod-step.on span { font-weight: 600; }
-[dir=rtl] #lod .lod-step span { right: auto; left: 42px; }
+/* ---------- Scale button and zoom buttons, under the view cube ---------- */
+/* --view-side: what the article covers on that side (set by js/main.js) */
+#scale, #zoom { right: calc(var(--view-side, 0px) + var(--gap)); }
+[dir=rtl] :is(#scale, #zoom) { right: auto; left: calc(var(--view-side, 0px) + var(--gap)); }
+#scale { top: 124px; z-index: 4; }
+#scale-btn { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 12px; border-radius: inherit; font-size: 13px; white-space: nowrap; }
+#scale-btn .icon { width: 16px; height: 16px; }
+#scale-btn[aria-expanded=true] .icon { rotate: 180deg; }
+#scale-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 100%; padding: 6px; border-radius: var(--radius);
+  background: var(--paper); box-shadow: var(--shadow-up); }
+[dir=rtl] #scale-menu { right: auto; left: 0; }
+#scale-menu button { display: block; width: 100%; min-height: 34px; padding: 0 12px; border-radius: var(--radius-s); font-size: 13px; text-align: start; white-space: nowrap; }
+#scale-menu button[aria-checked=true] { background: var(--accent); color: #fff; font-weight: 600; }
+[lang=he] #scale { direction: rtl; }
+#zoom { top: 170px; z-index: 3; display: flex; flex-direction: column; padding: 4px; }
+#zoom button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+#zoom button[aria-disabled=true] { opacity: .3; cursor: default; }
+/* A drawing belongs to the view it was made on: nothing may move while drawing */
+.doodling :is(#scale, #zoom) { display: none; }
 
 /* ---------- Parts list (a fixed column next to the rail) ---------- */
 #sidebar { top: 0; bottom: 0; left: var(--rail-w); width: 250px; overflow-y: auto; padding: 16px 14px;
@@ -325,13 +329,13 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #legend .tb-group { padding: 0; border: 0; }
   #legend button { flex: 1; height: 44px; }
   #label-key i { flex: none; width: 14px; height: 14px; margin: 0; }
-  body:has(#legend:not([hidden])) #lod { margin-bottom: 40px; }
-  body:has(#legend .tb-group):has(#legend:not([hidden])) #lod { margin-bottom: 90px; }
+  body:has(#legend:not([hidden])) #zoom { margin-bottom: 40px; }
+  body:has(#legend .tb-group):has(#legend:not([hidden])) #zoom { margin-bottom: 90px; }
   .tb-slider, #cut-flip span, #doodle-bar button:not(:last-child) span { display: none; }
   #section-bar { gap: 4px; }
   #cut-pos { width: auto; flex: 1 1 60px; min-width: 60px; max-width: 300px; height: 44px; }
-  /* The switch sits top left, clear of the view cube, without its caption. */
-  #variant-switch, body:has(#back-to-unit) #variant-switch { left: 10px; top: 10px; transform: none; }
+  /* The switch sits top left, under the Scale button, without its caption. */
+  #variant-switch, body:has(#back-to-unit) #variant-switch { left: 10px; top: 62px; transform: none; }
   #variant-switch span { display: none; }
   #back-to-unit { top: auto; bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut) + var(--grip)); z-index: 4; min-height: 44px; }
   #legend { bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut) + var(--back)); }
@@ -349,13 +353,19 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
     background: var(--accent); color: #fff; font: 600 12px/1 var(--font-head); text-shadow: none; }
   #label-key .hot b, .label.num.hot { background: var(--select); color: #fff; }
   body:has(#label-key:not([hidden])) #legend { display: none; }
-  .panel-open:not(.art-tucked) :is(#label-key, #lod) { display: none; }
+  .panel-open:not(.art-tucked) #label-key { display: none; }
 
-  /* Scale ladder: bottom corner, just above the bars and the list of names */
-  #lod { top: auto; left: auto !important; right: 10px; transition: bottom var(--smooth) var(--ease);
+  /* Scale: top left. Zoom: bottom corner, just above the bars or the article. */
+  #scale, [dir=rtl] #scale { top: 10px; left: 10px; right: auto; }
+  #scale-btn { height: 44px; font-size: 14px; }
+  #scale-menu { right: auto; left: 0; }
+  #scale-menu button { min-height: 44px; font-size: 14px; }
+  #zoom { top: auto; right: 10px; transition: bottom var(--smooth) var(--ease);
     bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut) + var(--grip) + var(--back)); }
-  [dir=rtl] #lod { right: auto; left: 10px !important; }
-  body:has(#label-key:not([hidden])) #lod { display: none; } /* the numbers need its place */
-  body:has(#doodle-bar:not([hidden])) #lod { bottom: calc(var(--gap) + var(--row1) + var(--row)); }
+  [dir=rtl] #zoom { right: auto; left: 10px; }
+  #zoom button { width: 44px; height: 44px; }
+  .panel-open:not(.art-tucked) #zoom { bottom: calc(50% + var(--gap)); margin-bottom: 0 !important; }
+  .panel-open.art-full #zoom { display: none; }
+  body:has(#label-key:not([hidden])) #zoom { display: none; } /* the numbers need its place */
 }
 @media (max-width: 380px) { #cut-fill span { display: none; } }

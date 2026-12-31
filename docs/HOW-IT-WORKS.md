@@ -64,10 +64,14 @@ replace the file in `model/`, and add one entry under that model in
 Building, Floor, Detail (`levels` in `models.json`). The rail shows one button
 per scale; a scale with more than one model (Building: tower, medium, small
 house, public; Detail: facade, stairs, furniture, landscape) opens a menu.
-Under the view cube, the scale ladder has zoom-out / zoom-in buttons and a dot
-per scale. Changing model fades the view: it zooms in when going to a closer
-scale, out when going to a farther one. Zooming returns to the model you last
-looked at in that scale.
+The Scale button (under the view cube; top left on a phone) shows the current
+scale and opens a list of all four; it returns to the model you last looked at
+in that scale. Changing model fades the view: it moves in when going to a closer
+scale, out when going to a farther one.
+
+**Zoom buttons.** +, − and "fit to screen" only move the camera, never change the
+model. Step and limits: `ZOOM_STEP` and `ZOOM_RANGE` in `js/main.js`. They hide in
+Draw mode, and on a phone while Labels is on.
 
 **To add a new model:** put the `.glb` in `model/` and add an entry under
 `models` in `models.json`: ID, `label` / `label_he`, `level` (city, building,

@@ -81,12 +81,12 @@ function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTar
 const [settings, TAX, EXPLODE, { materials: MATERIALS }] = await Promise.all(['content/models.json', 'content/taxonomies.json', 'content/explode.json', 'content/materials.json'].map(getJSON));
 const MODELS = settings.models;
 // Scales, from far to close: City > Building > Floor > Detail. Each model
-// belongs to one ("level" in models.json); the zoom buttons step between them.
+// belongs to one ("level" in models.json); the Scale button switches between them.
 const LEVELS = settings.levels;
 const LEVEL_IDS = Object.keys(LEVELS);
 const modelsIn = lv => Object.keys(MODELS).filter(id => MODELS[id].level === lv);
 const levelOf = id => LEVEL_IDS.indexOf(MODELS[id]?.level);
-const lastInLevel = {}; // the model last shown at each scale, so zooming returns to it
+const lastInLevel = {}; // the model last shown at each scale, so the Scale button returns to it
 const TAX_IDS = Object.keys(TAX).filter(k => !k.startsWith('_'));
 
 let anim = null;      // current camera animation
@@ -355,7 +355,7 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
 // unless the reader has zoomed to something themselves.
 let fit = null; // the last fit: { zoom, box, margin, target }
 // Is the view still as the site fitted it (turning the model does not count)?
-const atFit = () => !fit || !!anim || (Math.abs(camera.zoom / fit.zoom - 1) < 0.02 && controls.target.distanceTo(fit.target) * camera.zoom < 6);
+const atFit = () => !fit || (!!anim && !anim.byReader) || (!anim && Math.abs(camera.zoom / fit.zoom - 1) < 0.02 && controls.target.distanceTo(fit.target) * camera.zoom < 6);
 function refit() {
   if (atFit()) frame(fit?.box ?? currentBox(), true, fit?.margin);
 }
@@ -795,35 +795,77 @@ addEventListener('keydown', e => {
   btn?.focus();
 });
 
-// Scale ladder under the view cube: zoom out / the four scales / zoom in.
-const lod = document.getElementById('lod');
+// The Scale button: shows the scale on screen and opens the list of all four.
+const scaleBox = document.getElementById('scale');
+scaleBox.innerHTML = `<button id="scale-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="scale-menu"><span>${esc(tr('scale'))}: <b></b></span>${icon('down')}</button>
+  <div id="scale-menu" class="pop" role="menu" aria-label="${esc(tr('scale'))}" hidden>${LEVEL_IDS.map(lv =>
+    `<button type="button" role="menuitemradio" tabindex="-1" data-level="${lv}">${esc(L(LEVELS[lv]))}</button>`).join('')}</div>`;
+const scaleBtn = document.getElementById('scale-btn'), scaleMenu = document.getElementById('scale-menu');
+const scaleItems = [...scaleMenu.children];
 // The model to show at a scale: the last one seen there, else the first real one.
 const modelAt = lv => lastInLevel[lv] ?? modelsIn(lv).find(id => !MODELS[id].placeholder) ?? modelsIn(lv)[0];
-const lodButton = (cls, inner, onClick) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, innerHTML: inner, onclick: onClick });
-  lod.append(b);
-  return b;
-};
-const lodGo = lv => { if (lv && modelAt(lv) !== cur.id) location.hash = '#/' + modelAt(lv); };
-const lodStep = d => LEVEL_IDS[levelOf(cur.id) + d];
-const lodOut = lodButton('lod-zoom', icon('zoomOut'), () => lodGo(lodStep(-1)));
-const lodDots = LEVEL_IDS.map(lv => {
-  const b = lodButton('lod-step', `<i></i><span>${esc(L(LEVELS[lv]))}</span>`, () => lodGo(lv));
-  b.title = L(LEVELS[lv]);
+function openScaleMenu(open) {
+  scaleMenu.hidden = !open;
+  scaleBtn.setAttribute('aria-expanded', open);
+  if (open) scaleItems[levelOf(cur?.id)]?.focus({ preventScroll: true });
+}
+scaleBtn.onclick = () => openScaleMenu(scaleMenu.hidden);
+scaleItems.forEach(b => b.onclick = () => {
+  openScaleMenu(false);
+  scaleBtn.focus({ preventScroll: true });
+  if (cur && MODELS[cur.id].level !== b.dataset.level) location.hash = '#/' + modelAt(b.dataset.level);
+});
+addEventListener('pointerdown', e => { if (!scaleMenu.hidden && !scaleBox.contains(e.target)) openScaleMenu(false); });
+// Keyboard: arrows move through the list, Escape goes back to the button
+// (and closes nothing else), Tab leaves the list.
+scaleBox.addEventListener('keydown', e => {
+  if (scaleMenu.hidden) return;
+  const i = scaleItems.indexOf(document.activeElement), n = scaleItems.length;
+  const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? n - 1 : i - 1 + n, Home: 0, End: n - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); scaleItems[to % n].focus(); }
+  if (e.key === 'Escape') { e.stopPropagation(); openScaleMenu(false); scaleBtn.focus(); }
+  if (e.key === 'Tab') openScaleMenu(false);
+});
+function updateScale() {
+  const i = levelOf(cur.id);
+  scaleBtn.querySelector('b').textContent = L(LEVELS[LEVEL_IDS[i]]);
+  scaleItems.forEach((b, j) => b.setAttribute('aria-checked', j === i));
+}
+
+// Zoom buttons: they only move the camera and never change the model.
+const ZOOM_STEP = 1.5;            // how much closer one press comes
+const ZOOM_RANGE = [0.25, 40];    // farthest and closest, compared with the whole model on screen
+const zoomBox = document.getElementById('zoom');
+const [zoomInBtn, zoomOutBtn] = [['plus', 'zoomIn', () => zoomBy(ZOOM_STEP)], ['minus', 'zoomOut', () => zoomBy(1 / ZOOM_STEP)],
+  ['fit', 'zoomFit', () => { if (cur) frame(cur.box); }]].map(([ic, key, onclick]) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: icon(ic), title: tr(key), onclick });
+  b.setAttribute('aria-label', tr(key));
+  zoomBox.append(b);
   return b;
 });
-const lodIn = lodButton('lod-zoom', icon('zoomIn'), () => lodGo(lodStep(1)));
-function updateLod() {
-  const i = levelOf(cur.id);
-  lodDots.forEach((b, j) => {
-    b.classList.toggle('on', j === i);
-    if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
-  });
-  for (const [b, d, key] of [[lodOut, -1, 'zoomOut'], [lodIn, 1, 'zoomIn']]) {
-    const lv = lodStep(d);
-    b.disabled = !lv;
-    b.title = lv ? tr(key, L(LEVELS[lv])) : '';
-    b.setAttribute('aria-label', tr(key, lv ? L(LEVELS[lv]) : ''));
+function zoomLimits() {
+  const { L, R, T, B } = freeArea(), whole = Math.min(R - L, B - T) / sizeOf(cur.box);
+  return ZOOM_RANGE.map(k => k * whole);
+}
+function zoomBy(k) {
+  if (!cur) return;
+  const [min, max] = zoomLimits();
+  // Pressed again while still moving: go on from where that move was heading.
+  const now = { target: controls.target.clone(), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom };
+  const end = anim ? anim.to : now;
+  // Already past a limit (by pinching, say): stay there rather than jump back.
+  const zoom = k > 1 ? Math.max(end.zoom, Math.min(max, end.zoom * k)) : Math.min(end.zoom, Math.max(min, end.zoom * k));
+  const to = { ...end, zoom };
+  if (reduceMotion()) { anim = null; applyCam(to); return scheduleLabels(); }
+  anim = { from: now, to, t: 0, turn: new THREE.Quaternion().setFromUnitVectors(now.dir, to.dir), byReader: true };
+  invalidate();
+}
+// At the closest or farthest the button turns pale.
+function updateZoom() {
+  if (!cur) return;
+  const [min, max] = zoomLimits();
+  for (const [b, end] of [[zoomInBtn, camera.zoom >= max * 0.999], [zoomOutBtn, camera.zoom <= min * 1.001]]) {
+    if (b.getAttribute('aria-disabled') !== String(end)) b.setAttribute('aria-disabled', end);
   }
 }
 
@@ -877,7 +919,7 @@ function buildSidebar() {
       if (ids.length === 1) { closeModelMenu(); location.hash = '#/' + ids[0]; }
       else openModelMenu(lv, btn);
     });
-  updateLod();
+  updateScale();
   railButtons(document.getElementById('browse-by'),
     TAX_IDS.map(x => ({ id: x, label: L(TAX[x]), iconName: TAX[x].icon })), browseBy, setBrowseBy);
   document.getElementById('side-title').textContent = L(cur.cfg);
@@ -1229,11 +1271,12 @@ function seenSpots(keys) {
 
 // The part of the screen whose parts get a name. Zoomed in, that is only the
 // middle, between the two columns of names: what the reader is looking at.
+const underTopLeft = () => document.getElementById('variant-switch').hidden ? 60 : 122; // phone: below the Scale button and the switch under it
 function labelScope() {
   const { L, R, T, B } = freeArea();
   if (atFit()) return { L, R, T, B, zoomed: false };
   const side = isPhone() ? 64 : Math.min(170, (R - L) * 0.2);
-  return { L: L + side, R: R - side, T: T + (isPhone() ? 112 : 70), B: isPhone() ? B - 16 : Math.min(B - 16, innerHeight - 80), zoomed: true };
+  return { L: L + side, R: R - side, T: T + (isPhone() ? Math.max(112, underTopLeft()) : 70), B: isPhone() ? B - 16 : Math.min(B - 16, innerHeight - 80), zoomed: true };
 }
 
 function placeLabels() {
@@ -1378,8 +1421,9 @@ function moveLabels() {
   const leftEdge = Math.max(L + EDGE + widest('left') + SHOULDER, Math.min(minX - GAP, mid - 40));
   const rightEdge = Math.min(R - EDGE - widest('right') - SHOULDER, Math.max(maxX + GAP, mid + 40));
   // Names stay below what stands in the top corners: the view cube (with the
-  // scale ladder on a large screen) and the aluminium / stone switch.
-  const underCube = phone ? 124 : 330, underSwitch = phone ? 80 : 70;
+  // Scale and zoom buttons on a large screen); on a phone, the Scale button
+  // and the aluminium / stone switch.
+  const underCube = phone ? 124 : 330, underSwitch = phone ? underTopLeft() + 14 : 70;
   const topOf = side => (side === 'right') !== rtl ? underCube : underSwitch;
   const bottom = phone ? fa.B - 20 : innerHeight - 90;
   for (const side of ['left', 'right']) {
@@ -1511,6 +1555,7 @@ const sliding = () => performance.now() < slideUntil;
 const coveredByArticle = () => isPhone() && document.body.classList.contains('panel-open') &&
   document.body.classList.contains('art-full') && !document.body.classList.contains('dragging') && !sliding();
 
+let viewSide = ''; // what the article (or list) covers on the side of the view cube
 let orbiting = false, glideUntil = 0;
 controls.addEventListener('start', () => {
   orbiting = true;
@@ -1544,9 +1589,10 @@ renderer.setAnimationLoop(() => {
   updateFrustum(fa); // keeps the model centred while the panel slides
   draw();
   viewCube.render(rtl ? fa.L + 96 + 32 : fa.R); // top corner of the free area
-  // The scale ladder sits under the cube.
-  const lodX = Math.round((rtl ? fa.L + 96 + 32 : fa.R) - 16 - 48 - lod.offsetWidth / 2);
-  if (lod.dataset.x !== String(lodX)) { lod.dataset.x = lodX; lod.style.left = `${lodX}px`; }
+  // The Scale and zoom buttons stand under the cube (on a phone, see explore.css).
+  const side = `${Math.round(rtl ? fa.L : innerWidth - fa.R)}px`;
+  if (side !== viewSide) { viewSide = side; document.documentElement.style.setProperty('--view-side', side); }
+  updateZoom();
   moveLabels();
 });
 // When the article is pushed aside on a phone, draw the model again.
