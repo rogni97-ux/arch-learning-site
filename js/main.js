@@ -1251,7 +1251,10 @@ function placeLabels() {
   draw(); // so the outline picture shows the model as it stands now
   const spots = seenSpots(keys);
   const rows = [];
-  for (const key of keys) {
+  // Every part has one fixed number: its place among all layers of the model.
+  // Zooming or turning hides and shows numbers but never changes them.
+  const numbers = Object.keys(cur.cfg.layers).filter(k => cur.parts[k]);
+  for (const key of numbers.filter(k => keys.includes(k))) {
     // The point of the model behind that spot.
     let point = null, move = null;
     for (const [x, y] of spots.get(key) ?? []) {
@@ -1272,7 +1275,7 @@ function placeLabels() {
       }
       return b;
     };
-    const n = anchors.length + 1;
+    const n = numbers.indexOf(key) + 1;
     const el = make(phone ? n : esc(labelOf(key)));
     el.className = phone ? 'label num' : 'label';
     labelsEl.appendChild(el);

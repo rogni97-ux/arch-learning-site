@@ -133,7 +133,8 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   model, with a line to a dot on the part (all parts, or the selected group).
   Click a name to open the part. When you zoom in, only the parts in the
   middle of the screen are named, inside the four corner marks (`labelScope` in
-  `js/main.js`), and your zoom is kept. On a phone the parts get numbers and the names
+  `js/main.js`), and your zoom is kept. On a phone the parts get numbers (always the
+  same number for the same part of a model) and the names
   are listed under the model.
 - **Take apart** (`js/explode.js`): a slider that pulls the layers of a detail away
   from each other. Which way and how far each layer goes is written in
