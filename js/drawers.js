@@ -2,11 +2,10 @@
 //  drawers.js — phone layout (screens up to 800 px wide)
 //
 //  On a phone the menu (scales, "Browse by", parts list) is a drawer that
-//  slides in from the left. Its handle sits on the screen edge:
-//    · tap it to open or close the drawer
-//    · drag it sideways to pull the drawer in or push it out
-//    · drag it up or down to move the handle out of the way (remembered)
-//  An open drawer can also be swiped back towards its edge.
+//  slides in from the left:
+//    · the Parts button, first in the bottom bar, opens it
+//    · so does a swipe from the left edge of the screen
+//    · a tap beside the open drawer, a swipe back or Escape closes it
 //
 //  The article is a sheet that rises from the bottom. It opens over the
 //  lower half, so the part it is about stays in view above it. Drag the grip
@@ -15,7 +14,6 @@
 // =============================================================
 import { icon } from './icons.js';
 import { t } from './i18n.js';
-import { store } from './ui.js';
 
 const phone = matchMedia('(max-width: 800px)');
 const body = document.body;
@@ -35,28 +33,36 @@ const SHEET_FULL = 0.94, GRIP = 44;
 // 'tucked' (body.art-tucked).
 const isMenuOpen = () => body.classList.contains('menu-open');
 const sheetSize = () => body.classList.contains('art-tucked') ? 'tucked' : body.classList.contains('art-full') ? 'full' : 'half';
-const setMenu = open => body.classList.toggle('menu-open', open);
+const setMenu = open => {
+  body.classList.toggle('menu-open', open);
+  partsBtn.setAttribute('aria-expanded', open);
+};
 const setSheet = size => {
   body.classList.toggle('art-tucked', size === 'tucked');
   body.classList.toggle('art-full', size === 'full');
   grip.setAttribute('aria-expanded', size !== 'tucked');
 };
 
-// ---------- the menu handle ----------
-function makeHandle(id, side, iconName, label) {
-  const b = document.createElement('button');
-  b.id = id;
-  b.type = 'button';
-  b.className = `edge-handle ${side}`;
-  b.innerHTML = icon(iconName);
-  b.setAttribute('aria-label', label);
-  b.title = label;
-  // Height on screen, as a fraction of the window height, remembered.
-  b.style.top = `${store.get(id + '-y', 0.5) * 100}%`;
-  document.body.append(b);
-  return b;
-}
-const menuHandle = makeHandle('menu-handle', 'left', 'list', t('openMenu'));
+// ---------- what opens and closes the menu ----------
+const partsBtn = document.getElementById('parts-btn');
+partsBtn.innerHTML = `${icon('list')}<span>${t('parts')}</span>`;
+partsBtn.title = t('openMenu');
+partsBtn.onclick = () => setMenu(!isMenuOpen());
+
+// A see-through strip along the left edge, where the opening swipe starts.
+const edge = document.createElement('div');
+edge.id = 'menu-edge';
+// The rest of the screen while the menu is open: a tap there closes it.
+const scrim = document.createElement('button');
+scrim.id = 'menu-scrim';
+scrim.type = 'button';
+scrim.setAttribute('aria-label', t('closeMenu'));
+const closeMenu = () => { setMenu(false); partsBtn.focus({ preventScroll: true }); };
+scrim.onclick = closeMenu;
+body.append(edge, scrim);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isMenuOpen() && document.getElementById('model-menu').hidden) closeMenu();
+});
 
 // ---------- the grip of the article sheet ----------
 const grip = document.createElement('button');
@@ -99,35 +105,28 @@ grip.addEventListener('pointerdown', e => {
 });
 
 // ---------- dragging ----------
-// One gesture on the handle or the menu. Decides after a few pixels whether it
-// is sideways (move the menu) or up/down (move the handle; handle only).
-function dragGesture(el, handle = null) {
+// Moves the menu with the finger. Decides after a few pixels whether the
+// gesture is sideways (the menu) or up/down (scrolling: left alone).
+function dragGesture(el) {
   el.addEventListener('pointerdown', e => {
     if (!phone.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const x0 = e.clientX, y0 = e.clientY, t0 = performance.now();
     const width = menuWidth();
     const startOpen = isMenuOpen();
-    let mode = null; // 'x' (drawer), 'y' (handle) or null (not decided yet: maybe a tap)
+    let mode = null; // 'x' (moves the menu), 'none' (something else) or null (not decided yet: maybe a tap)
     let p = startOpen ? 1 : 0;
-    // Handles keep the pointer even when the finger leaves them. (Drawers do
-    // not, so that taps on links and buttons inside them still work.)
-    if (handle) el.setPointerCapture?.(e.pointerId);
 
     const move = ev => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0;
       if (!mode) {
         if (Math.hypot(dx, dy) < 8) return;
-        mode = Math.abs(dx) > Math.abs(dy) ? 'x' : handle ? 'y' : 'none';
+        mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'none';
         if (mode === 'x') body.classList.add('dragging');
       }
-      if (mode === 'x') {
-        p = Math.min(1, Math.max(0, (startOpen ? 1 : 0) + dx / width));
-        body.style.setProperty('--menu-p', p);
-      } else if (mode === 'y') {
-        const top = Math.min(innerHeight - 40, Math.max(40, ev.clientY));
-        handle.style.top = `${top}px`;
-      }
-      if (mode && mode !== 'none') ev.preventDefault();
+      if (mode !== 'x') return;
+      p = Math.min(1, Math.max(0, (startOpen ? 1 : 0) + dx / width));
+      body.style.setProperty('--menu-p', p);
+      ev.preventDefault();
     };
     const up = ev => {
       removeEventListener('pointermove', move);
@@ -135,29 +134,17 @@ function dragGesture(el, handle = null) {
       removeEventListener('pointercancel', up);
       body.classList.remove('dragging');
       body.style.removeProperty('--menu-p');
-      if (mode === 'x') {
-        // A quick flick counts even if it did not reach halfway.
-        const speed = (ev.clientX - x0) / Math.max(1, performance.now() - t0); // px per ms
-        const open = speed > 0.5 ? true : speed < -0.5 ? false : p > 0.5;
-        setMenu(open);
-      } else if (mode === 'y') {
-        const frac = parseFloat(handle.style.top) / innerHeight;
-        handle.style.top = `${frac * 100}%`;
-        store.set(handle.id + '-y', frac);
-      } else if (!mode && handle && ev.type === 'pointerup') {
-        setMenu(!isMenuOpen()); // a tap on the handle
-      }
+      if (mode !== 'x') return;
+      // A quick flick counts even if it did not reach halfway.
+      const speed = (ev.clientX - x0) / Math.max(1, performance.now() - t0); // px per ms
+      setMenu(speed > 0.5 ? true : speed < -0.5 ? false : p > 0.5);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   });
 }
-
-// Keyboard (Enter / Space on the focused handle) toggles too.
-menuHandle.addEventListener('click', e => e.detail === 0 && setMenu(!isMenuOpen()));
-
-dragGesture(menuHandle, menuHandle);
+dragGesture(edge);
 // Swipe the open menu back towards its edge (vertical scrolling still works).
 dragGesture(rail);
 dragGesture(sidebar);

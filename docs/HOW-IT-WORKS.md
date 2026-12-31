@@ -86,11 +86,12 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   camera through the mouse into the scene ("raycasting") and asks which surface
   it hits first. That part turns light blue.
 - **Click:** the program changes the web address to e.g. `#/building/Envelope/Windows`.
-- **Sidebar layout:** on the far left is a narrow column of icons (models,
+- **Sidebar layout:** fixed to the left edge is a narrow column of icons (models,
   "Browse by" lists, show/hide list, reset). Hovering it widens it to show the
   titles. Icons are drawn in `js/icons.js`; each model and list picks one with
-  `"icon"` in its settings file. Next to it is the parts list: each group folds
-  open with its arrow, shows about four parts and scrolls if there are more.
+  `"icon"` in its settings file. Next to it, as high as the screen, is the parts
+  list: each group folds open with its arrow. Controls that move or switch the
+  model (view cube, scales, tools) float over it instead.
 - **View modes:** hovering a group title in the sidebar (e.g. STRUCTURE) isolates
   every part of that group in the model; clicking it keeps it isolated and opens
   its overview. "Browse by" switches the list between System and Discipline.
@@ -150,6 +151,9 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
 - **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
 - **Previous / next part** at the end of each article walks through the model in
   the order of the parts list.
+- **On a phone** the tools are a bar fixed along the bottom. Its first button,
+  Parts, opens the menu with the models and the parts list; a swipe from the left
+  edge does the same (`js/drawers.js`).
 - **On a phone** the article is a sheet over the lower half of the screen, so the
   part stays in view. Drag its grip up to read on the whole screen, or down to put
   it away (`js/drawers.js`).
