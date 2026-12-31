@@ -29,7 +29,9 @@ export function inkIds(n) { const first = nextId; nextId += n; return first; }
 // would get a black ring).
 export const outlineOnly = n => -(n + 1);
 // Line widths in CSS pixels. On a phone the model is small, so its lines are thinner.
-export const inkWidths = () => innerWidth <= 800 ? { width: 1.6, innerWidth: 0.8 } : { width: 4.5, innerWidth: 1 };
+// innerWidth 0: only the outer contour is thick; inside the model the thin edge
+// lines are enough (a second outline there made windows and railings look black).
+export const inkWidths = () => innerWidth <= 800 ? { width: 1.6, innerWidth: 0 } : { width: 2.4, innerWidth: 0 };
 
 // width: the outline where the model meets the background; between two
 // objects, and where one passes in front of another, it is innerWidth.

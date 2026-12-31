@@ -262,9 +262,12 @@ Markdown cheat-sheet: `**bold**`, `*italic*`, `## Heading`, `- bullet`,
   Colours button (`content/materials.json`). Model and highlights: the `COLORS` block at
   the top of `js/model-kit.js`. "By system" uses the solid colours in
   `PALETTE` in `js/main.js`.
+- Frames, corners and shadows: `--line` (cards), `--edge` (buttons and fields),
+  `--radius`, `--radius-s` and `--shadow` at the top of `css/base.css`. Panels over
+  the model have no frame, only a shadow, so the model stays the darkest thing on screen.
 - The grey behind the 3D models: `--view-bg` at the top of `css/base.css`.
 - How fast buttons move: `--quick`, `--smooth` and `--ease` in the same place.
-- Thick outlines around every object: `js/ink.js`; their widths, for
+- Thick contour around the model: `js/ink.js`; its widths, for
   phones and larger screens, are in `inkWidths` there. Thin lines on sharp edges: `EDGE_ANGLE` in `js/model-kit.js`.
 - Labels beside the model with leader lines: section 11 of `js/main.js`.
 - Fonts: Assistant (text) and Heebo (titles, labels), both for English and
