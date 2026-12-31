@@ -1345,7 +1345,7 @@ function moveLabels() {
     const x = (v.x + 1) / 2 * innerWidth;
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
   }
-  const fa = freeArea(), phone = isPhone(), { R } = fa, L = fa.L + (phone ? 28 : 0); // phone: clear of the menu handle
+  const fa = freeArea(), phone = isPhone(), { R } = fa, { L } = fa;
   const items = anchors.map(a => {
     v.copy(a.point);
     if (a.move) v.addScaledVector(a.move, cur.explode - a.at); // the part has moved since
