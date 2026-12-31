@@ -11,10 +11,10 @@ body, #viewer { background: var(--view-bg); }
 #viewer canvas { display: block; cursor: grab; }
 #viewer canvas:active { cursor: grabbing; }
 
-/* Everything floating over the model is a white sheet with a thin black
-   frame, like the title block and legends of a drawing. */
+/* Everything floating over the model is a white sheet with round corners and
+   a soft shadow. No black frames: the model is the darkest thing on screen. */
 #rail, #sidebar, #toolbar, #lod, #variant-switch, #legend, #section-bar, #explode-bar, #label-key, #doodle-bar, #model-menu, #welcome {
-  position: fixed; background: var(--paper); border: 1.5px solid var(--line); }
+  position: fixed; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); }
 
 /* All small buttons on those sheets: flat, tinted under the mouse and when on */
 #rail :is(button, a), #lod button, #toolbar button, #section-bar button, #legend button, #doodle-bar button, #variant-switch button,
@@ -38,8 +38,7 @@ input[type=range] { accent-color: var(--accent); cursor: pointer; }
 #rail .lbl { white-space: nowrap; }
 #rail .lbl, #rail .more { opacity: var(--shown); transition: opacity var(--quick) ease; }
 #rail :is(button, a) { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--row); padding: 0 9px;
-  font-size: 13px; text-align: left; text-decoration: none; color: inherit; }
-#rail button.on { box-shadow: inset 3px 0 0 var(--accent); }
+  border-radius: var(--radius-s); font-size: 13px; text-align: left; text-decoration: none; color: inherit; }
 #rail .rail-brand { padding: 0; margin-bottom: 6px; font: 600 14px var(--font-head); }
 #rail .mark { width: 37px; height: 37px; font-size: 14px; }
 .rail-title { flex: none; min-height: 26px; padding: 10px 0 2px 10px; border-top: 1px solid var(--hair);
@@ -59,7 +58,7 @@ input[type=range] { accent-color: var(--accent); cursor: pointer; }
 /* ---------- Menu of models at one scale (opens from the rail) ---------- */
 #model-menu { z-index: 6; min-width: 230px; padding: 6px; }
 #model-menu .menu-title { padding: 6px 10px 4px; font: 600 10px var(--font-head); text-transform: uppercase; letter-spacing: .12em; }
-#model-menu a { display: flex; align-items: center; gap: 12px; padding: 7px 10px; color: inherit; text-decoration: none; font-size: 13px; }
+#model-menu a { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: var(--radius-s); color: inherit; text-decoration: none; font-size: 13px; }
 #model-menu a:hover, #model-menu a:focus-visible { background: var(--tint); outline-offset: -2px; }
 #model-menu a.on { background: var(--tint-strong); }
 #model-menu small { display: block; font-size: 11px; color: var(--muted); }
@@ -74,7 +73,7 @@ input[type=range] { accent-color: var(--accent); cursor: pointer; }
 #lod .lod-step.on i { background: var(--accent); border-color: var(--accent); scale: 1.2; }
 /* Scale names appear beside the dots (the current one always). */
 #lod .lod-step span { position: absolute; right: 42px; top: 50%; transform: translateY(-50%); translate: 6px 0; white-space: nowrap;
-  font-size: 12px; padding: 2px 8px; background: var(--paper); opacity: 0; pointer-events: none; unicode-bidi: plaintext;
+  font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--paper); opacity: 0; pointer-events: none; unicode-bidi: plaintext;
   transition: opacity var(--smooth) var(--ease), translate var(--smooth) var(--ease); }
 #lod .lod-step.on span, #lod:hover .lod-step span { opacity: 1; translate: 0 0; }
 #lod .lod-step.on span { font-weight: 600; }
@@ -94,7 +93,7 @@ input[type=range] { accent-color: var(--accent); cursor: pointer; }
 .cat.open .cat-toggle .icon { transform: rotate(90deg); }
 .cat-title { flex: 1; font: 600 11px var(--font-head); text-transform: uppercase; letter-spacing: .1em; color: inherit; text-decoration: none; }
 a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underline-offset: 3px; }
-.count { font-size: 11px; color: var(--muted); background: #ececec; padding: 0 7px; }
+.count { font-size: 11px; color: var(--muted); background: #ececec; padding: 0 7px; border-radius: 99px; }
 /* A group slides open. About four parts are visible; longer groups scroll inside. */
 .cat-items { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0;
   transition: grid-template-rows var(--smooth) var(--ease), opacity var(--smooth) var(--ease), visibility var(--smooth); }
@@ -114,10 +113,10 @@ a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underlin
 .cat-items button.active { background: var(--accent); color: #fff; }
 
 /* ---------- Search ---------- */
-#search { width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; }
+#search { width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--edge); background: var(--paper); font-size: 14px; }
 #search:focus { outline: 2px solid var(--select); outline-offset: -1px; }
 #search-results { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow-y: auto; }
-#search-results li { padding: 6px 8px; cursor: pointer; font-size: 14px; }
+#search-results li { padding: 6px 8px; border-radius: var(--radius-s); cursor: pointer; font-size: 14px; }
 #search-results li:is(.active, :hover) { background: var(--tint-strong); }
 #search-results .where { font-size: 11px; color: var(--muted); }
 #search-results small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
@@ -126,7 +125,7 @@ a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underlin
 
 /* ---------- Article panel (slides in from the right) ---------- */
 #panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-width); max-width: 100%; z-index: 4;
-  overflow-y: auto; background: var(--paper); border-left: 1.5px solid var(--line); padding: 28px 32px 60px;
+  overflow-y: auto; background: var(--paper); border-left: 1px solid var(--line); padding: 28px 32px 60px;
   transform: translateX(100%); transition: transform .35s ease; }
 .panel-open #panel { transform: none; }
 #close { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; padding: 0; border: 0; background: none;
@@ -150,7 +149,6 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #explode-pos { width: 260px; }
 #explode-bar output { min-width: 38px; text-align: end; font: 600 13px var(--font-head); font-variant-numeric: tabular-nums; }
 #toolbar button, #section-bar button, #doodle-bar button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; white-space: nowrap; }
-#toolbar button.on, #section-bar button.on, #doodle-bar button.on { box-shadow: inset 0 -2px 0 var(--accent); }
 :is(#toolbar, #section-bar, #doodle-bar) .icon { width: 16px; height: 16px; }
 .tb-group { display: flex; gap: 2px; padding-right: 6px; border-right: 1px solid var(--hair); }
 .tb-slider { display: flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--muted); white-space: nowrap; }
@@ -165,8 +163,8 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #legend .items span { white-space: nowrap; }
 #legend .tb-group { flex: none; }
 #legend button { height: 30px; padding: 0 10px; white-space: nowrap; }
-#legend button:hover, #legend button.on { background: var(--tint); }
-#legend button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+#legend button:hover { background: var(--tint); }
+#legend button.on { background: var(--tint-strong); }
 #legend { gap: 12px; padding: 6px 12px; width: max-content; max-width: min(1000px, calc(100vw - 440px)); }
 .panel-open #legend { max-width: min(1000px, 40vw); }
 #legend i, #label-key i, .swatch { display: inline-block; width: 12px; height: 12px; margin-inline-end: 6px; vertical-align: -1px; box-shadow: inset 0 0 0 1px #111; }
@@ -177,7 +175,7 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #variant-switch { top: var(--gap); gap: 2px; }
 #variant-switch span { color: var(--muted); padding: 0 8px 0 6px; }
 #variant-switch button { height: 30px; padding: 0 14px; white-space: nowrap; }
-#variant-switch button[aria-pressed=true] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+#variant-switch button[aria-pressed=true] { font-weight: 600; }
 
 /* Draw mode (js/doodle.js): a clear drawing layer over the model */
 #doodle { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 3; touch-action: none; cursor: crosshair; }
@@ -206,7 +204,7 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
 #labels polyline.hot { stroke: var(--select); }
 #labels circle.hot { fill: var(--select); }
 #label-key, #sheet-grip { display: none; }
-#tooltip { position: fixed; z-index: 3; pointer-events: none; padding: 3px 8px; background: var(--select); color: #fff; font: 600 12px var(--font-head); }
+#tooltip { position: fixed; z-index: 3; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--select); color: #fff; font: 600 12px var(--font-head); }
 #loading { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; }
 
 /* ---------- Welcome card ---------- */
@@ -233,7 +231,7 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
 [dir=rtl] #rail { left: auto; right: var(--gap); }
 [dir=rtl] #rail :is(button, a) { text-align: right; }
 [dir=rtl] #sidebar { left: auto; right: calc(var(--gap) * 1.6 + var(--rail-w)); }
-[dir=rtl] #panel { right: auto; left: 0; transform: translateX(-100%); border-left: 0; border-right: 1.5px solid var(--line); }
+[dir=rtl] #panel { right: auto; left: 0; transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--line); }
 
 /* ---------- Phones (js/drawers.js) ----------
    The menu (icon rail + parts list) is a drawer from the left; the article is
@@ -253,6 +251,8 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #rail, #rail:is(:hover, :has(:focus-visible), :has([aria-expanded=true])) { left: 0; right: auto; width: var(--rail-w); }
   /* Icons with their names under them */
   #rail { padding: 8px 4px; }
+  #rail, #sidebar { border-radius: 0; } /* one drawer: no gap between its two halves */
+  #rail { border-right: 1px solid var(--line); }
   #rail :is(button, a):not(.rail-brand) { flex-direction: column; justify-content: center; gap: 3px; min-height: 50px; padding: 4px 2px; text-align: center; }
   #rail .lbl { opacity: 1; white-space: normal; font-size: 11px; line-height: 1.15; }
   #rail .rail-brand { justify-content: center; min-height: 44px; }
@@ -277,7 +277,7 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   /* Article: a sheet from the bottom, over half the screen. The grip at its top
      makes it larger or puts it away (js/drawers.js has the same three sizes). */
   #panel, .panel-open #panel, [dir=rtl] #panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 50%; padding: 0; z-index: 6;
-    display: flex; flex-direction: column; overflow: hidden; border: 0; border-top: 1.5px solid var(--line);
+    display: flex; flex-direction: column; overflow: hidden; border: 0; border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0;
     contain: layout paint; transform: translateY(calc(100% + 4px)); transition: transform var(--smooth) ease, height var(--smooth) ease; }
   .panel-open #panel { transform: none; }
   .art-full #panel { height: 94%; }
@@ -285,14 +285,14 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #article { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 40px; }
   #sheet-grip { flex: none; display: grid; place-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none;
     cursor: grab; touch-action: none; }
-  #sheet-grip::before { content: ''; width: 44px; height: 5px; background: var(--line); }
+  #sheet-grip::before { content: ''; width: 44px; height: 5px; border-radius: 3px; background: var(--edge); }
   #close { top: 0; right: 4px; width: 44px; height: 44px; }
   [lang=he] #close { left: 4px; }
   .dragging :is(#rail, #sidebar, #panel, .edge-handle) { transition: none !important; }
 
   /* The menu handle on the screen edge */
   .edge-handle { display: grid; place-items: center; position: fixed; z-index: 9; width: 30px; height: 64px;
-    margin-top: -32px; padding: 0; border: 1.5px solid #111; background: var(--accent); color: #fff; cursor: grab; touch-action: none;
+    margin-top: -32px; padding: 0; border: 0; background: var(--paper); color: var(--text); box-shadow: var(--shadow); cursor: grab; touch-action: none;
     transition: left var(--smooth) ease, scale var(--quick) var(--ease); }
   .edge-handle .icon { width: 18px; height: 18px; }
   .edge-handle.left { border-radius: 0 12px 12px 0; left: calc(var(--menu-p) * var(--drawer-w)); }
