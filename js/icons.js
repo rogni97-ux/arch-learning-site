@@ -31,7 +31,7 @@ const PATHS = {
   facade:     '<path d="M4 3v18M9 3v18M9 7h11M9 12h11M9 17h11M14 3v4M17 7v5M14 12v5M17 17v4"/>',
   furniture:  '<path d="M4 11h16M6 11v9M18 11v9M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/>',
   landscape:  '<path d="M3 20h18M12 20v-6"/><circle cx="12" cy="9" r="5"/><path d="M5 20v-3h4v3"/>',
-  zoomOut:    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
+  minus:      '<path d="M5 12h14"/>',
   calc:       '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h1M11.5 11h1M15 11h1M8 14.5h1M11.5 14.5h1M15 14.5h1M8 18h1M11.5 18h1M15 18h1"/>',
   pen:        '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
   undo:       '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
@@ -65,7 +65,7 @@ const PATHS = {
 };
 
 // The same drawing under a second name
-const SAME = { stairs: 'detail', zoomIn: 'zoom', edit: 'pen' };
+const SAME = { stairs: 'detail', edit: 'pen' };
 
 export function icon(name, cls = 'icon') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ` +

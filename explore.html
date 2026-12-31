@@ -95,7 +95,9 @@
        (The view cube in the top corner is drawn by js/viewcube.js.) -->
   <div id="legend" class="pop" hidden></div>
   <div id="model-menu" class="pop" role="menu" hidden></div>
-  <nav id="lod" data-i18n-aria="scaleLadder"></nav>
+  <!-- Scale: which model is shown (City, Building, Floor, Detail). Zoom: only the view. -->
+  <div id="scale"></div>
+  <div id="zoom" role="group" data-i18n-aria="zoom"></div>
   <div id="section-bar" class="pop" hidden>
     <div class="tb-group" id="cut-axis"></div>
     <input id="cut-pos" type="range" min="0" max="1000" value="500" data-i18n-aria="cutPosition">
