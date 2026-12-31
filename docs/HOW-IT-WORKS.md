@@ -127,13 +127,27 @@ sharp angle (`EDGE_ANGLE` in `js/model-kit.js`); lines exported with a model are
   a legend above the bar and colour dots next to the group names. Colours come
   from a colour-blind-friendly palette in `js/main.js` (`PALETTE`); a term can
   set its own with `"color": "#3f7fbf"` in `content/taxonomies.json`.
-- **Labels:** up to eight name tags pinned to visible points of the parts on
-  screen (all parts, or the selected group). Click a tag to open the part.
+- **Labels:** every part that can be seen from here gets its name beside the
+  model, with a line to a dot on the part (all parts, or the selected group).
+  Click a name to open the part. On a phone the parts get numbers and the names
+  are listed under the model.
+- **Take apart** (`js/explode.js`): a slider that pulls the layers of a detail away
+  from each other. Which way and how far each layer goes is written in
+  `content/explode.json`, one line per layer; a line can also pick objects by the
+  name they have in Rhino ("Roof insulation"), so one layer can go two ways. If you
+  rename such an object in Rhino, change the name there too. Models that are not in
+  that file have no Take apart button.
+- **Layer switches:** the eye next to a part or a group in the parts list takes it
+  out of the model, so you can see what is behind it. "Show all layers" under the
+  list brings everything back. Opening a hidden part from a link shows it again.
 - **Links in articles that point at the model** (e.g. `[load-bearing walls](#/Construction/Walls)`)
   get a small ● and a dashed underline; hovering one highlights that part.
 - **Welcome card** on the first visit, reopened by the BA logo. `/` jumps to search.
 - **Previous / next part** at the end of each article walks through the model in
   the order of the parts list.
+- **On a phone** the article is a sheet over the lower half of the screen, so the
+  part stays in view. Drag its grip up to read on the whole screen, or down to put
+  it away (`js/drawers.js`).
 - While an article is open the parts list folds away so the model has room;
   the list button in the rail brings it back. The model is centred in the space
   left free between the panels.

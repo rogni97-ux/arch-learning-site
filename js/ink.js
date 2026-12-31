@@ -183,6 +183,14 @@ export function createInk(renderer, { width = 4.5, innerWidth = 1, color = 0x111
       renderer.render(quadScene, quadCam);
       renderer.autoClear = autoClear;
     },
+    // Which object is seen at each pixel, from the last draw(): { w, h, idAt }.
+    // idAt(x, y): the object's number (see inkIds), or -1 for the background;
+    // x, y in pixels of the drawing, y counted from the bottom.
+    readIds() {
+      const w = target.width, h = target.height, data = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, data);
+      return { w, h, idAt: (x, y) => { const i = (y * w + x) * 4; return data[i] + data[i + 1] * 256 + data[i + 2] * 65536 - 1; } };
+    },
     dispose() { target.dispose(); idMaterial.dispose(); inkMaterial.dispose(); quad.geometry.dispose(); },
   };
   return api;

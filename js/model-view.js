@@ -151,7 +151,6 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
     });
     const modelBox = new THREE.Box3().setFromObject(root);
     modelSize = sizeOf(modelBox);
-    drop.forEach(o => o.removeFromParent());
 
     // Paths, without the wrapper groups every layer shares ("01_MODEL/01_Building").
     const entries = [...surfaces].map(([node, list]) => ({ node, list, path: node ? pathOf(node) : ['Model'] }));
@@ -171,6 +170,8 @@ export function createModelView(container, { onPick = () => {}, onHover = () => 
       parts[key] = buildLayer(list, assoc);
       layers.push({ key, name: prettyName(short.at(-1)), group: short.slice(0, -1).map(prettyName).join(' / '), count: list.length });
     }
+    // Only now: buildLayer() needs to know which object each surface belongs to.
+    drop.forEach(o => o.removeFromParent());
     scene.add(root);
     selected = hovered = null; hidden = new Set(); marked = new Set();
     paint();

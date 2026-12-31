@@ -13,14 +13,14 @@ body, #viewer { background: var(--view-bg); }
 
 /* Everything floating over the model is a white sheet with a thin black
    frame, like the title block and legends of a drawing. */
-#rail, #sidebar, #toolbar, #lod, #variant-switch, #legend, #section-bar, #doodle-bar, #model-menu, #welcome {
+#rail, #sidebar, #toolbar, #lod, #variant-switch, #legend, #section-bar, #explode-bar, #label-key, #doodle-bar, #model-menu, #welcome {
   position: fixed; background: var(--paper); border: 1.5px solid var(--line); }
 
 /* All small buttons on those sheets: flat, tinted under the mouse and when on */
 #rail :is(button, a), #lod button, #toolbar button, #section-bar button, #doodle-bar button, #variant-switch button,
-.cat-toggle, .cat-items button { border: 0; background: none; cursor: pointer; }
+.cat-toggle, .cat-items button, .eye { border: 0; background: none; cursor: pointer; }
 #rail :is(button, a):not(.rail-brand):hover, #lod .lod-zoom:not(:disabled):hover, #toolbar button:hover, #section-bar button:hover,
-#doodle-bar button:not(:disabled, .pen-swatch):hover, #variant-switch button:hover, .cat-toggle:hover, .cat-items button:hover { background: var(--tint); }
+#doodle-bar button:not(:disabled, .pen-swatch):hover, #variant-switch button:hover, .cat-toggle:hover, .cat-items button:hover, .eye:hover { background: var(--tint); }
 #rail button.on, #toolbar button.on, #section-bar button.on, #doodle-bar button.on,
 #variant-switch button[aria-pressed=true] { background: var(--tint-strong); }
 #rail :is(button, a):hover > .icon, #lod button:hover > .icon, #toolbar button:hover > .icon,
@@ -101,8 +101,16 @@ a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underlin
 .cat.open .cat-items { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
 .cat-items > div { min-height: 0; max-height: 132px; overflow-y: auto; padding-inline-start: 24px;
   scrollbar-width: thin; scrollbar-color: #999 transparent; }
-.cat-items button { display: block; width: 100%; text-align: start; padding: 5px 8px; font-size: 14px; }
-.cat-items button:last-child { margin-bottom: 8px; }
+.part-row { display: flex; align-items: stretch; }
+.part-row:last-child { margin-bottom: 8px; }
+.cat-items button[data-key] { flex: 1; min-width: 0; text-align: start; padding: 5px 8px; font-size: 14px; }
+/* The eye switches a layer off and on (switchLayers in js/main.js) */
+.eye { flex: none; display: grid; place-items: center; width: 28px; min-height: 24px; padding: 0; color: var(--muted); }
+.eye .icon { width: 16px; height: 16px; }
+.eye:hover, .off > .eye { color: var(--text); }
+.off > button[data-key], .off > .cat-title { color: var(--muted); text-decoration: line-through; }
+#show-all { width: 100%; justify-content: center; margin: 10px 0 0; padding: 6px 10px; font-size: 13px; }
+.searching #show-all { display: none; }
 .cat-items button.active { background: var(--accent); color: #fff; }
 
 /* ---------- Search ---------- */
@@ -127,11 +135,21 @@ a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underlin
 #close { transition: background-color var(--smooth) var(--ease), color var(--smooth), rotate var(--smooth) var(--ease), scale var(--quick); }
 
 /* ---------- Bars at the bottom, centred under the model ---------- */
-#toolbar, #section-bar, #doodle-bar, #legend, #variant-switch { left: var(--mid); transform: translateX(-50%); z-index: 4;
+#toolbar, #section-bar, #explode-bar, #doodle-bar, #legend, #variant-switch { left: var(--mid); transform: translateX(-50%); z-index: 4;
   display: flex; align-items: center; gap: 6px; padding: 6px; font-size: 12px; max-width: calc(100vw - 2 * var(--gap)); }
 #toolbar { bottom: var(--gap); }
-#section-bar, #doodle-bar, #legend { bottom: calc(var(--gap) + 52px); }
-.section-on #legend { bottom: calc(var(--gap) + 104px); }
+/* The bars stack upwards from the toolbar: take apart, section, legend.
+   --row1 is the space the toolbar takes, --row the space of each bar above. */
+body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
+.explode-on { --up: var(--row); }
+.section-on { --cut: var(--row); }
+#explode-bar, #doodle-bar { bottom: calc(var(--gap) + var(--row1)); }
+#section-bar { bottom: calc(var(--gap) + var(--row1) + var(--up)); }
+#legend { bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut)); }
+#explode-bar { gap: 10px; padding: 6px 14px; min-height: 42px; }
+#explode-pos { width: 260px; }
+#explode-bar output { min-width: 38px; text-align: end; font: 600 13px var(--font-head); font-variant-numeric: tabular-nums; }
+#toolbar .short { display: none; }
 #toolbar button, #section-bar button, #doodle-bar button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; white-space: nowrap; }
 #toolbar button.on, #section-bar button.on, #doodle-bar button.on { box-shadow: inset 0 -2px 0 var(--accent); }
 :is(#toolbar, #section-bar, #doodle-bar) .icon { width: 16px; height: 16px; }
@@ -179,6 +197,7 @@ a.cat-title:hover, .cat-title.active { text-decoration: underline; text-underlin
 .label.hot { color: var(--select); }
 #labels polyline.hot { stroke: var(--select); }
 #labels circle.hot { fill: var(--select); }
+#label-key, #sheet-grip { display: none; }
 #tooltip { position: fixed; z-index: 3; pointer-events: none; padding: 3px 8px; background: var(--select); color: #fff; font: 600 12px var(--font-head); }
 #loading { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; }
 
@@ -210,29 +229,36 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
 
 /* ---------- Phones (js/drawers.js) ----------
    The menu (icon rail + parts list) is a drawer from the left; the article is
-   a drawer from the right. --menu-p / --art-p say how far each is open
+   a sheet from the bottom. --menu-p says how far the menu is open
    (0 = closed, 1 = open). The classes below set them; while a finger drags a
    drawer, drawers.js sets them directly on <body> instead. */
 .edge-handle { display: none; }
 @media (max-width: 800px) {
-  :root { --gap: 10px; --drawer-w: min(380px, calc(100vw - 44px)); --rail-w: 56px; --art-w: calc(100vw - 36px); }
-  body { --menu-p: 0; --art-p: 0; }
+  :root { --gap: 10px; --drawer-w: min(400px, calc(100vw - 44px)); --rail-w: 76px; }
+  body { --menu-p: 0; --row1: 70px; --row: 58px; --grip: 0px; }
   body.menu-open { --menu-p: 1; }
-  body.panel-open { --art-p: 1; }
-  body.panel-open.art-tucked { --art-p: 0; }
+  body.panel-open.art-tucked { --grip: 44px; }  /* the bars stand on the grip of the put-away article */
 
   /* Menu drawer */
   #rail, #sidebar { top: 0; bottom: 0; z-index: 7; max-height: none; touch-action: pan-y; will-change: transform;
     transform: translateX(calc((var(--menu-p) - 1) * (var(--drawer-w) + 12px))); transition: transform var(--smooth) ease; }
   #rail, #rail:is(:hover, :has(:focus-visible), :has([aria-expanded=true])) { left: 0; right: auto; width: var(--rail-w); }
-  #rail .lbl, #rail .more { display: none; }
+  /* Icons with their names under them */
+  #rail { padding: 8px 4px; }
+  #rail :is(button, a):not(.rail-brand) { flex-direction: column; justify-content: center; gap: 3px; min-height: 50px; padding: 4px 2px; text-align: center; }
+  #rail .lbl { opacity: 1; white-space: normal; font-size: 11px; line-height: 1.15; }
+  #rail .rail-brand { justify-content: center; min-height: 44px; }
+  #rail :is(.rail-brand .lbl, .rail-title, .lbl small, .more, #toggle-list) { display: none; }
   #sidebar, .list-hidden:not(.panel-open) #sidebar, .panel-open:not(.list-pinned) #sidebar {
     left: var(--rail-w); right: auto; width: calc(var(--drawer-w) - var(--rail-w));
     display: flex; flex-direction: column; overflow: hidden; }
   .side-head { flex: none; }
   #layer-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .cat-items > div { max-height: none; }
-  .cat-items button { padding: 9px 8px; }
+  .cat-items button[data-key] { padding: 11px 8px; }
+  .cat-head { padding: 2px 0; }
+  .cat-toggle, .eye { width: 44px; min-height: 44px; height: auto; }
+  .cat-items > div { padding-inline-start: 12px; }
   #model-menu { z-index: 8; }
   /* Search sits at the bottom of the menu; suggestions grow upwards from it */
   #search-results { order: 2; flex: 0 1 auto; min-height: 0; max-height: none; margin: auto 0 6px;
@@ -240,28 +266,46 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #search { order: 3; flex: none; margin: 0 0 max(10px, env(safe-area-inset-bottom)); font-size: 16px; }
   .searching #search-results { flex: 1 1 auto; }
 
-  /* Article drawer: almost full width, slides from the right */
-  #panel, .panel-open #panel { width: var(--art-w); padding: 22px 18px 60px; z-index: 6; touch-action: pan-y;
-    overscroll-behavior: contain; contain: layout paint; will-change: transform; transition: transform var(--smooth) ease;
-    transform: translateX(calc((1 - var(--art-p)) * (100% + 40px))); }
+  /* Article: a sheet from the bottom, over half the screen. The grip at its top
+     makes it larger or puts it away (js/drawers.js has the same three sizes). */
+  #panel, .panel-open #panel, [dir=rtl] #panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 50%; padding: 0; z-index: 6;
+    display: flex; flex-direction: column; overflow: hidden; border: 0; border-top: 1.5px solid var(--line);
+    contain: layout paint; transform: translateY(calc(100% + 4px)); transition: transform var(--smooth) ease, height var(--smooth) ease; }
+  .panel-open #panel { transform: none; }
+  .art-full #panel { height: 94%; }
+  .art-tucked #panel { height: 44px; }
+  #article { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 40px; }
+  #sheet-grip { flex: none; display: grid; place-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none;
+    cursor: grab; touch-action: none; }
+  #sheet-grip::before { content: ''; width: 44px; height: 5px; background: var(--line); }
+  #close { top: 0; right: 4px; width: 44px; height: 44px; }
+  [lang=he] #close { left: 4px; }
   .dragging :is(#rail, #sidebar, #panel, .edge-handle) { transition: none !important; }
 
-  /* The two handles on the screen edges. Only one drawer is open at a time,
-     so only one handle shows then: they never sit on top of each other. */
+  /* The menu handle on the screen edge */
   .edge-handle { display: grid; place-items: center; position: fixed; z-index: 9; width: 30px; height: 64px;
     margin-top: -32px; padding: 0; border: 1.5px solid #111; background: var(--accent); color: #fff; cursor: grab; touch-action: none;
-    transition: left var(--smooth) ease, right var(--smooth) ease, scale var(--quick) var(--ease); }
+    transition: left var(--smooth) ease, scale var(--quick) var(--ease); }
   .edge-handle .icon { width: 18px; height: 18px; }
   .edge-handle.left { border-radius: 0 12px 12px 0; left: calc(var(--menu-p) * var(--drawer-w)); }
-  .edge-handle.right { border-radius: 12px 0 0 12px; display: none; right: calc(var(--art-p) * var(--art-w)); }
-  .panel-open:not(.menu-open) .edge-handle.right { display: grid; }
-  .panel-open:not(.art-tucked, .menu-open) .edge-handle.left { display: none; }
-  .art-tucked .edge-handle.right .icon { transform: scaleX(-1); }
-  .edge-handle.pulse { animation: handle-pulse .9s ease 2; }
+  .art-full .edge-handle { display: none; }
+  /* Above the article sheet, so it never covers the close button */
+  .panel-open:not(.art-tucked) .edge-handle { top: 25% !important; }
 
-  /* Bars: icons only, always in the middle */
+  /* Bars: always in the middle; the toolbar shows a name under every icon */
   :root { --mid: 50% !important; }
-  .tb-slider, #labels-toggle span, #colour-mode span, #cut-flip span, #doodle-bar button:not(:last-child) span { display: none; }
+  #toolbar, #section-bar, #explode-bar, #doodle-bar, #legend, #label-key { transition: bottom var(--smooth) ease; margin-bottom: var(--grip); }
+  #toolbar { gap: 0; padding: 4px; width: min(400px, calc(100vw - 2 * var(--gap))); }
+  #toolbar button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; height: 52px; padding: 0 2px; font-size: 11px; line-height: 1.1; }
+  #toolbar .icon { width: 20px; height: 20px; }
+  #toolbar .long { display: none; }
+  #toolbar .short { display: inline; }
+  #section-bar, #explode-bar { width: min(400px, calc(100vw - 2 * var(--gap))); min-height: 50px; }
+  #section-bar button { height: 38px; min-width: 34px; }
+  #explode-pos { width: auto; flex: 1; height: 38px; }
+  #variant-switch button { height: 40px; }
+  #legend { max-width: calc(100vw - 2 * var(--gap)); }
+  .tb-slider, #cut-flip span, #doodle-bar button:not(:last-child) span { display: none; }
   #section-bar { gap: 4px; }
   #cut-pos { width: auto; flex: 1 1 60px; min-width: 60px; }
   /* The switch sits top left, clear of the view cube, without its caption. */
@@ -269,10 +313,25 @@ body:has(#back-to-unit) #variant-switch { top: calc(var(--gap) + 50px); }
   #variant-switch span { display: none; }
   #back-to-unit { top: auto; bottom: 74px; }
 
-  /* Scale ladder: bottom corner, just above the bottom bar (lifted further while
-     the section or draw bar is showing, so it never covers them) */
-  #lod { top: auto; left: auto !important; right: 10px; bottom: 64px; transition: bottom var(--smooth) var(--ease); }
+  /* The list of names that goes with the numbers on the model */
+  #show-all { flex: none; min-height: 44px; margin: 8px 0; }
+  #label-key { left: var(--gap); right: var(--gap); bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut)); z-index: 4;
+    display: grid; grid-template-columns: 1fr 1fr; align-content: start; max-height: 26vh; overflow-y: auto; padding: 4px; }
+  [lang=he] #label-key { direction: rtl; }
+  #label-key button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding: 3px 6px; border: 0; background: none;
+    text-align: start; font-size: 12.5px; line-height: 1.2; cursor: pointer; }
+  #label-key button.hot { color: var(--select); font-weight: 600; }
+  #label-key b, .label.num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%;
+    background: var(--accent); color: #fff; font: 600 12px/1 var(--font-head); text-shadow: none; }
+  #label-key .hot b, .label.num.hot { background: var(--select); color: #fff; }
+  body:has(#label-key:not([hidden])) #legend { display: none; }
+  .panel-open:not(.art-tucked) :is(#label-key, #lod) { display: none; }
+
+  /* Scale ladder: bottom corner, just above the bars and the list of names */
+  #lod { top: auto; left: auto !important; right: 10px; transition: bottom var(--smooth) var(--ease);
+    bottom: calc(var(--gap) + var(--row1) + var(--up) + var(--cut) + var(--grip)); }
   [dir=rtl] #lod { right: auto; left: 10px !important; }
-  body:has(#section-bar:not([hidden])) #lod, body:has(#doodle-bar:not([hidden])) #lod { bottom: 116px; }
+  body:has(#label-key:not([hidden])) #lod { display: none; } /* the numbers need its place */
+  body:has(#doodle-bar:not([hidden])) #lod { bottom: 132px; }
 }
-@keyframes handle-pulse { 50% { transform: translateX(-8px); } }
+@media (max-width: 380px) { #cut-fill span { display: none; } }

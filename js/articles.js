@@ -59,7 +59,7 @@ export async function showArticle({ file, title, crumb = '', chips = '', fallbac
     ${chips}${a.draft}${a.untranslated}${a.tags}${a.body}${after}`;
   enhanceArticle(box);
   const panel = document.getElementById('panel');
-  panel.scrollTop = 0;
+  panel.scrollTop = box.scrollTop = 0; // (on a phone the text scrolls inside the panel)
   panel.inert = false;
   return true;
 }

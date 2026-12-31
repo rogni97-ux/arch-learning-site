@@ -108,7 +108,7 @@ export function createSection(renderer, scene) {
     // Lift the lines a hair towards the viewer so they draw on top of the fill.
     const lift = plane.normal[axis] * -sizeOf(model.box) * 0.0005;
     for (const { mesh, elements } of Object.values(model.parts)) {
-      if (mesh.userData.stencil && !mesh.userData.stencil[0].visible) continue; // hidden (ghosted) parts
+      if (!mesh.visible || (mesh.userData.stencil && !mesh.userData.stencil[0].visible)) continue; // switched off or ghosted parts
       const P = mesh.geometry.attributes.position.array;
       for (const el of elements) {
         if (el.box.min[axis] > at || el.box.max[axis] < at) continue; // the cut misses this object
@@ -165,6 +165,8 @@ export function createSection(renderer, scene) {
     },
     setPosition(v) { t = v; placePlane(); },
     flip() { flipped = !flipped; placePlane(); },
+    // The model changed shape (taken apart, a layer switched off): cut it again.
+    refresh() { if (on) placePlane(); },
     // Ghosted parts should not be filled or outlined: call after repainting.
     // paint() calls this on every hover, so the outline (which walks every
     // triangle) is only rebuilt when the set of shown parts really changed.

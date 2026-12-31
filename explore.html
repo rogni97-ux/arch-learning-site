@@ -39,6 +39,7 @@
   <link rel="modulepreload" href="js/search.js">
   <link rel="modulepreload" href="js/section.js">
   <link rel="modulepreload" href="js/viewcube.js">
+  <link rel="modulepreload" href="js/explode.js">
   <link rel="modulepreload" href="js/doodle.js">
   <link rel="modulepreload" href="js/drawers.js">
   <link rel="modulepreload" href="js/page.js">
@@ -81,10 +82,14 @@
     <input id="search" type="search" data-i18n-placeholder="search" data-i18n-aria="search" autocomplete="off">
     <ul id="search-results"></ul>
     <nav id="layer-list"><!-- filled in by js/main.js --></nav>
+    <button id="show-all" class="btn" type="button" hidden></button>
   </aside>
 
   <!-- Name tags pinned to parts of the model (filled in by js/main.js) -->
   <div id="labels" aria-hidden="true"></div>
+
+  <!-- Phone: the names that go with the numbers on the model -->
+  <div id="label-key" class="pop" role="group" data-i18n-aria="labelKey" hidden></div>
 
   <!-- Bottom: X-ray slider, colour / label switches and the section cut tool.
        (The view cube in the top corner is drawn by js/viewcube.js.) -->
@@ -97,6 +102,10 @@
     <button id="cut-flip" type="button" data-i18n-title="cutFlipTip"></button>
     <button id="cut-fill" type="button" data-i18n-title="cutFillTip"></button>
   </div>
+  <!-- Take apart: how far the layers stand from each other (js/explode.js) -->
+  <div id="explode-bar" class="pop" hidden>
+    <input id="explode-pos" type="range" min="0" max="100" value="0" data-i18n-aria="explodeAmount"><output for="explode-pos">0%</output>
+  </div>
   <!-- Top centre: switch between versions of the same detail, e.g. aluminium / stone facade -->
   <div id="variant-switch" class="pop" role="group" hidden></div>
   <div id="toolbar" role="toolbar" aria-label="View">
@@ -105,6 +114,7 @@
     </label>
     <button id="colour-mode" type="button" data-i18n-title="colourTip"></button>
     <button id="labels-toggle" type="button" data-i18n-title="labelsTip"></button>
+    <button id="explode-toggle" type="button" data-i18n-title="explodeTip" hidden></button>
     <button id="section-toggle" type="button" data-i18n-title="sectionTip"></button>
     <button id="doodle-toggle" type="button" data-i18n-title="doodleTip"></button>
   </div>

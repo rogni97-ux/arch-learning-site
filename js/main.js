@@ -14,10 +14,11 @@ import { createViewCube } from './viewcube.js';
 import { initDoodle } from './doodle.js';
 import { createSection } from './section.js';
 import { createInk } from './ink.js';
+import { prepareExplode, applyExplode } from './explode.js';
 import { COLORS, ISO_DIR, sizeOf, readModel, mergeLayer, surfaceMaterial, lineMaterial, pickElement, oncePerFrame } from './model-kit.js';
 import { SITE } from './page.js';
 import { esc, store, getJSON, reduceMotion, hashParts } from './ui.js';
-import { peekArticle } from './drawers.js'; // phone layout: menu and article as swipe-in drawers
+import { SHEET_HALF } from './drawers.js'; // phone layout: menu as a drawer, article as a sheet from below
 import { t as tr, L, lang, rtl, switchLanguage, translatePage } from './i18n.js';
 
 translatePage(); // interface text in the chosen language, right-to-left for Hebrew
@@ -52,6 +53,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); //
 // Phones get a slightly lower resolution: it looks the same on a small screen
 // and needs about half the work per frame.
 const isPhone = () => innerWidth <= 800;
+const canHover = matchMedia('(hover: hover)').matches; // false on touch screens: nothing may depend on hovering
 // The 3D view is redrawn only when needed: invalidate() asks for new frames
 // (see the render loop at the end of this file).
 let dirtyFrames = 2;
@@ -69,13 +71,14 @@ const section = createSection(renderer, scene);
 // Thick outlines around every object (js/ink.js), drawn after the model.
 const ink = createInk(renderer, { width: INK_WIDTH, innerWidth: INK_INNER });
 // What gets a thick outline: every surface on screen that is not see-through.
-const inkTargets = () => cur ? Object.values(cur.parts).map(p => p.mesh).filter(m => !m.material[0].transparent) : [];
+const inkTargets = () => cur ? Object.values(cur.parts).map(p => p.mesh).filter(m => m.visible && !m.material[0].transparent) : [];
 function draw() { renderer.render(scene, camera); ink.draw(scene, camera, inkTargets()); }
 
 // ---------- 3. Settings: which models exist, and how parts are grouped ----------
 // content/models.json   : every model, its layers, and each layer's systems/disciplines
 // content/taxonomies.json : the lists of systems, disciplines… (the "Browse by" options)
-const [settings, TAX] = await Promise.all(['content/models.json', 'content/taxonomies.json'].map(getJSON));
+// content/explode.json  : how the layers of a detail move apart
+const [settings, TAX, EXPLODE] = await Promise.all(['content/models.json', 'content/taxonomies.json', 'content/explode.json'].map(getJSON));
 const MODELS = settings.models;
 // Scales, from far to close: City > Building > Floor > Detail. Each model
 // belongs to one ("level" in models.json); the zoom buttons step between them.
@@ -93,6 +96,9 @@ let hovered = null;   // part key under the mouse
 let selected = null;  // part key currently isolated, e.g. "Envelope/Windows"
 let group = null;     // group currently isolated: { tax, term, keys: Set }
 let preview = null;   // Set of part keys isolated while hovering a group title
+const hiddenIn = {};  // layers switched off, per model: { 'detail-aluminium': Set of part keys }
+const isOff = key => !!hiddenIn[cur?.id]?.has(key);
+let apart = 0;        // how far the model is taken apart, 0..1 (kept when switching aluminium / stone)
 let browseBy = 'systems'; // which taxonomy the sidebar is grouped by
 // Viewer settings remembered between visits (see section 10).
 let ghostOpacity = store.get('xray', GHOST_OPACITY); // X-ray slider
@@ -121,7 +127,7 @@ async function loadModel(id) {
   loadingEl.style.display = 'none';
   const root = gltf.scene;
   const assoc = gltf.parser.associations; // three.js object -> glTF node / mesh it came from
-  const parts = {};   // "Envelope/Windows" -> { mesh, lines, elements, anchors, box }
+  const parts = {};   // "Envelope/Windows" -> { mesh, lines, elements, box }
 
   // Sort every surface into its layer. Outline lines exported with the
   // model, if any, are dropped: crisp edges are drawn below instead, so all
@@ -136,7 +142,6 @@ async function loadModel(id) {
     drop.push(o);
   });
   const box = new THREE.Box3().setFromObject(root);
-  drop.forEach(o => o.removeFromParent());
 
   // Each layer is merged into one surface and one set of lines (see
   // js/model-kit.js). Each element (e.g. one window) keeps its own triangle
@@ -164,18 +169,21 @@ async function loadModel(id) {
       byElement.get(el).push(m);
     }
     const { surface, lines: lineGeo, elements } = mergeLayer([...byElement.values()], sizeOf(box));
+    // Each object keeps the name it has in the 3D file (used by js/explode.js).
+    [...byElement.keys()].forEach((o, i) => (elements[i].name = o.userData.name ?? o.name ?? ''));
     // Two materials each: [0] the layer, [1] the clicked element (see paint()).
     const mesh = new THREE.Mesh(surface, [surfaceMaterial(), surfaceMaterial()]);
     mesh.userData = { noCap: cfg.layers[key].material === 'glass' }; // glass panes are sheets: no section fill
     const lines = new THREE.LineSegments(lineGeo, [lineMaterial(), lineMaterial()]);
     root.add(mesh, lines);
     setFocusRange(mesh, null);
-    // A few points spread over the layer, where its name tag may sit.
-    const step = Math.max(1, Math.floor(elements.length / 12));
-    const anchors = elements.filter((_, i) => i % step === 0).map(e => e.box.getCenter(new THREE.Vector3()));
-    parts[key] = { mesh, lines, elements, anchors, box: layerBox };
+    parts[key] = { mesh, lines, elements, box: layerBox };
   }
-  return (loaded[id] = { id, cfg, root, parts, box });
+  // Only now: elementOf() needs to know which object each surface belongs to.
+  drop.forEach(o => o.removeFromParent());
+  const model = { id, cfg, root, parts, box };
+  prepareExplode(model, EXPLODE.models[id]);
+  return (loaded[id] = model);
 }
 
 // Paint one element of a merged layer with the second material: the layer's
@@ -249,6 +257,8 @@ async function changeModel(id) {
   if (cur === m) { fadeTo(1); return; }
   if (cur) scene.remove(cur.root);
   cur = m;
+  if (!m.canExplode) apart = 0;
+  applyExplode(m, apart);
   lastInLevel[MODELS[id].level] = id;
   scene.add(m.root);
   // A section cut belongs to the model it was made on: start the next one uncut.
@@ -314,10 +324,16 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
   // (Small detail models use their own size instead, so they fill the screen.)
   const minSize = Math.min(MIN_FOCUS_SIZE, sizeOf(cur.box));
   const size = Math.max(sizeOf(box), minSize);
-  const { L, R } = freeArea(true);
-  // With labels on, leave a column free on each side for the names (section 11).
-  const zoom = Math.min(R - L - labelRoom(R - L), innerHeight) / (size * margin);
+  const { L, R, T, B } = freeArea(true);
   dir = (dir ?? (animate ? currentDir() : ISO_DIR)).clone().normalize();
+  // With labels on, leave a column free on each side for the names (section 11).
+  const w = R - L - labelRoom(R - L), h = B - T;
+  let zoom = Math.min(w, h) / (size * margin);
+  // Taken apart, a detail is long and thin: fit it as seen from here, not by its longest diagonal.
+  if (cur.explode && box === cur.box) {
+    const seen = seenSize(box, dir);
+    zoom = Math.min(w / seen.w, (h - 40) / seen.h) / margin;
+  }
   // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
   const dist = sizeOf(cur.box) * 2;
@@ -326,6 +342,13 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
   const from = { target: controls.target.clone(), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom };
   // Turn the viewing direction along the shortest arc (works even for front -> back).
   anim = { from, to, t: 0, turn: new THREE.Quaternion().setFromUnitVectors(from.dir, dir) };
+}
+// How wide and high a box looks from a direction, in units of the model.
+function seenSize(box, dir) {
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right);
+  const s = box.getSize(new THREE.Vector3());
+  const along = v => Math.abs(v.x) * s.x + Math.abs(v.y) * s.y + Math.abs(v.z) * s.z;
+  return { w: along(right), h: along(up) };
 }
 const currentDir = () => camera.position.clone().sub(controls.target).normalize();
 
@@ -340,10 +363,20 @@ function applyCam({ target, dir, dist, zoom }) {
 // The part of the screen not covered by the rail, the parts list or the
 // article: the model is centred and fitted inside it. final = where the
 // article panel will end up (it slides in), instead of where it is right now.
+const bottomBars = ['toolbar', 'explode-bar', 'section-bar', 'legend', 'label-key'].map(id => document.getElementById(id));
 const RAIL_W = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 52;
 function freeArea(final = false) {
   const w = innerWidth;
-  if (w <= 800) return { L: 0, R: w };
+  if (w <= 800) {
+    // Phone: the article is a sheet at the bottom; the bars and the list of
+    // numbered names stand there too. The model gets what is left above them.
+    const open = document.body.classList.contains('panel-open') && !document.body.classList.contains('art-tucked');
+    const sheet = final && open ? innerHeight * (1 - SHEET_HALF) : document.getElementById('panel').getBoundingClientRect().top;
+    let B = Math.min(innerHeight, Math.max(sheet, innerHeight * (1 - SHEET_HALF)));
+    if (!open) for (const el of bottomBars) if (!el.hidden) B = Math.min(B, el.getBoundingClientRect().top || B);
+    return { L: 0, R: w, T: 0, B };
+  }
+  const T = 0, B = innerHeight;
   // The rail and list are on the left (on the right in Hebrew), the article
   // on the other side.
   const side = document.getElementById('sidebar').getBoundingClientRect();
@@ -355,11 +388,11 @@ function freeArea(final = false) {
   if (!rtl) {
     const L = side.width ? side.right : rail.left + railW;
     const R = final ? (open ? w - panel.offsetWidth : w) : Math.min(w, pr.left);
-    return { L, R: Math.max(R, L + 100) };
+    return { L, R: Math.max(R, L + 100), T, B };
   }
   const R = side.width ? side.left : rail.right - railW;
   const L = final ? (open ? panel.offsetWidth : 0) : Math.max(0, pr.right);
-  return { L: Math.min(L, R - 100), R };
+  return { L: Math.min(L, R - 100), R, T, B };
 }
 // What the view buttons should frame: the selection, or the whole model.
 function currentBox() {
@@ -418,7 +451,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   focusBox = el.box.clone();
   focused = { key, el };
   if (key === selected) { frame(focusBox, true, FOCUS_MARGIN); focusBox = null; paint(); } // same layer
-  else { peekArticle(); location.hash = partHash(key); } // the URL drives selection (see route())
+  else location.hash = partHash(key); // the URL drives selection (see route())
 });
 
 // Which parts are isolated right now (null = the whole model is shown).
@@ -430,7 +463,7 @@ function pickAt({ clientX, clientY }) {
   raycaster.setFromCamera(mouse, camera);
   // When a part or group is isolated, only those parts can be hovered/clicked.
   const sel = selectedKeys();
-  const parts = Object.entries(cur.parts).filter(([k]) => !sel || sel.has(k));
+  const parts = Object.entries(cur.parts).filter(([k]) => !isOff(k) && (!sel || sel.has(k)));
   return pickElement(raycaster.ray, parts, { accept: section.keeps }); // skip what the section cut has hidden
 }
 
@@ -444,6 +477,7 @@ function paint() {
     const strong = visible?.has(key);
     const isHover = key === hovered && !sel?.has(key);
     const ghost = visible && !strong;
+    p.mesh.visible = p.lines.visible = !isOff(key);
     // When one element was clicked, the rest of its layer turns light grey.
     const focusEl = selected && focused?.key === key ? focused.el : null;
     for (const m of [p.mesh, p.lines]) {
@@ -472,7 +506,7 @@ function paint() {
   document.querySelectorAll('#layer-list .cat-title').forEach(a =>
     a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
   // The section cut fills and outlines only the parts that are not ghosted.
-  section.setVisibleParts(k => !visible || visible.has(k));
+  section.setVisibleParts(k => !isOff(k) && (!visible || visible.has(k)));
   ink.color = section.on ? COLORS.faded : COLORS.edges; // with a cut, only the cut stays black
   markLabels();
   refreshLabels();
@@ -541,6 +575,7 @@ async function route() {
     // ----- one part -----
     selected = key;
     group = null;
+    if (isOff(key)) switchLayers([key], true); // asked for by name: bring it back
     document.body.classList.add('panel-open');
     const layer = cur.cfg.layers[key];
     paint();
@@ -590,6 +625,7 @@ async function route() {
     resetView = false;
   }
 }
+let explodeOpen = false; // the Take apart bar is showing
 let resetView = false; // the Reset button was pressed: turn back to the start view too
 window.addEventListener('hashchange', route);
 
@@ -814,7 +850,7 @@ function buildSidebar() {
   railButtons(document.getElementById('browse-by'),
     TAX_IDS.map(x => ({ id: x, label: L(TAX[x]), iconName: TAX[x].icon })), browseBy, setBrowseBy);
   document.getElementById('side-title').textContent = L(cur.cfg);
-  document.getElementById('side-sub').textContent = tr('groupedBy', L(TAX[browseBy]).toLowerCase());
+  document.getElementById('side-sub').textContent = tr(canHover ? 'groupedBy' : 'groupedByTouch', L(TAX[browseBy]).toLowerCase());
   buildVariantSwitch();
 
   // The list: one folding group per term that has parts in this model.
@@ -831,13 +867,15 @@ function buildSidebar() {
     head.innerHTML = `<button type="button" class="cat-toggle" aria-label="${esc(tr('showHide', g.label))}">${icon('chevron')}</button>` +
       (g.term === '_rest' ? `<span class="cat-title">${esc(g.label)}</span>`
         : `<a class="cat-title" href="${groupHash(browseBy, g.term)}" data-tax="${browseBy}" data-term="${g.term}">${esc(g.label)}</a>`) +
-      `<span class="count">${g.keys.length}</span>`;
+      `<span class="count">${g.keys.length}</span><button type="button" class="eye" data-keys="${esc(g.keys.join('|'))}" data-name="${esc(g.label)}"></button>`;
     if (g.term !== '_rest') head.querySelector('.cat-title').insertAdjacentHTML('afterbegin', `<i class="swatch" style="background:${hex(termColor(browseBy, g.term))}"></i>`);
     // Clicking anywhere on the row except the name folds the group.
-    head.onclick = e => { if (!e.target.closest('a')) toggleGroup(div, g.term); };
+    head.onclick = e => { if (!e.target.closest('a, .eye')) toggleGroup(div, g.term); };
     // View mode on hover: isolate every part of this group in the model.
-    head.onmouseenter = () => { preview = new Set(g.keys); paint(); };
-    head.onmouseleave = () => { preview = null; paint(); };
+    if (canHover) {
+      head.onmouseenter = () => { preview = new Set(g.keys); paint(); };
+      head.onmouseleave = () => { preview = null; paint(); };
+    }
     div.appendChild(head);
 
     // Items: about four visible, the rest scroll inside the group.
@@ -851,9 +889,15 @@ function buildSidebar() {
         if (selected === key) { focused = null; paint(); frame(cur.parts[key].box); } // already open: show whole layer
         else location.hash = partHash(key);
       };
-      b.onmouseenter = () => { hovered = key; paint(); };
-      b.onmouseleave = () => { hovered = null; paint(); };
-      items.appendChild(b);
+      if (canHover) {
+        b.onmouseenter = () => { hovered = key; paint(); };
+        b.onmouseleave = () => { hovered = null; paint(); };
+      }
+      const row = document.createElement('div');
+      row.className = 'part-row';
+      row.append(b);
+      row.insertAdjacentHTML('beforeend', `<button type="button" class="eye" data-keys="${esc(key)}" data-name="${esc(labelOf(key))}"></button>`);
+      items.appendChild(row);
     }
     const fold = document.createElement('div'); // slides open and shut (css/explore.css)
     fold.className = 'cat-items';
@@ -862,6 +906,41 @@ function buildSidebar() {
     nav.appendChild(div);
     toggleGroup(div, g.term, openGroups.has(groupId(g.term)));
   }
+  updateEyes();
+}
+
+// ---------- Layer switches: the eye next to every part and group ----------
+// Unlike picking a part (which fades the rest), switching a layer off takes
+// it out of the model completely, so what is behind it can be seen.
+document.getElementById('layer-list').addEventListener('click', e => {
+  const eye = e.target.closest('.eye');
+  if (!eye) return;
+  const keys = eye.dataset.keys.split('|');
+  switchLayers(keys, keys.every(isOff));
+});
+const showAll = document.getElementById('show-all');
+showAll.innerHTML = `${icon('eye')}<span>${esc(tr('showAllLayers'))}</span>`;
+showAll.onclick = () => switchLayers(Object.keys(cur.parts), true);
+function switchLayers(keys, show) {
+  const off = (hiddenIn[cur.id] ??= new Set());
+  for (const k of keys) if (show) off.delete(k); else off.add(k);
+  if (!show && keys.includes(selected)) location.hash = '#/' + cur.id; // it is gone: nothing left to read about
+  if (!show && keys.includes(hovered)) hovered = null;
+  if (!show) preview = null;
+  updateEyes();
+  paint();
+  section.refresh();
+  scheduleLabels();
+}
+function updateEyes() {
+  document.querySelectorAll('#layer-list .eye').forEach(b => {
+    const off = b.dataset.keys.split('|').every(isOff);
+    b.innerHTML = icon(off ? 'eyeOff' : 'eye');
+    b.title = tr(off ? 'layerOn' : 'layerOff', b.dataset.name);
+    b.setAttribute('aria-label', b.title);
+    b.closest('.part-row, .cat-head').classList.toggle('off', off);
+  });
+  showAll.hidden = !hiddenIn[cur.id]?.size;
 }
 
 function toggleGroup(div, term, open = !div.classList.contains('open')) {
@@ -951,6 +1030,36 @@ const doodle = initDoodle({
   render: () => { updateFrustum(); draw(); },
   onChange: () => { updateToolbar(); resize(); },
 });
+// Take apart: the slider pulls the layers of a detail away from each other
+// (js/explode.js). The button opens it and plays the move once.
+const explodeBtn = document.getElementById('explode-toggle');
+const explodeBar = document.getElementById('explode-bar');
+const explodePos = document.getElementById('explode-pos');
+explodeBtn.innerHTML = `${icon('explode')}<span>${tr('explode')}</span>`;
+let explodeMove = 0; // number of the latest move, so a new one stops the one before
+function setApart(k) {
+  apart = k;
+  applyExplode(cur, k);
+  showApart();
+  section.refresh();
+  if (selected) frame(cur.parts[selected].box, false, 1.1, currentDir());
+  else frame(currentBox(), false, 1.1, currentDir());
+}
+function showApart() {
+  explodePos.value = Math.round(apart * 100);
+  explodePos.nextElementSibling.textContent = `${Math.round(apart * 100)}%`;
+}
+explodePos.oninput = () => { explodeMove++; setApart(explodePos.value / 100); };
+explodeBtn.onclick = async () => {
+  const me = ++explodeMove, from = apart, to = explodeOpen ? 0 : 1, model = cur;
+  explodeOpen = !explodeOpen;
+  focusBox = focused = null;
+  updateToolbar();
+  paint();
+  if (from === to) return;
+  if (reduceMotion()) return setApart(to);
+  await tween(900, k => { if (me === explodeMove && cur === model) setApart(from + (to - from) * k); });
+};
 const doodleBtn = document.getElementById('doodle-toggle');
 doodleBtn.onclick = () => doodle.toggle();
 // Section cut: on/off, direction of the cut, position slider, flip.
@@ -984,7 +1093,15 @@ section.setFill(store.get('cutFill', true));
 
 // Button states, the colour legend, and colour dots next to the group titles.
 function updateToolbar() {
-  colourBtn.innerHTML = `${icon('palette')}<span>${esc(tr('colourBy', L(TAX[browseBy]).toLowerCase()))}</span>`;
+  // (On a phone the short name is shown, see css/explore.css.)
+  colourBtn.innerHTML = `${icon('palette')}<span class="long">${esc(tr('colourBy', L(TAX[browseBy]).toLowerCase()))}</span><span class="short">${esc(tr('coloursShort'))}</span>`;
+  if (cur && !cur.canExplode) explodeOpen = false;
+  explodeBtn.hidden = !cur?.canExplode;
+  explodeBtn.classList.toggle('on', explodeOpen);
+  explodeBtn.setAttribute('aria-pressed', explodeOpen);
+  explodeBar.hidden = !explodeOpen || doodle.on;
+  document.body.classList.toggle('explode-on', !explodeBar.hidden);
+  showApart();
   colourBtn.classList.toggle('on', colourMode);
   colourBtn.setAttribute('aria-pressed', colourMode);
   labelsBtn.innerHTML = `${icon('tag')}<span>${tr('labels')}</span>`;
@@ -997,7 +1114,7 @@ function updateToolbar() {
   doodleBtn.innerHTML = `${icon('pen')}<span>${tr('doodle')}</span>`;
   doodleBtn.classList.toggle('on', doodle.on);
   doodleBtn.setAttribute('aria-pressed', doodle.on);
-  document.body.classList.toggle('section-on', section.on);
+  document.body.classList.toggle('section-on', !sectionBar.hidden);
   cutFill.classList.toggle('on', section.fill);
   cutFill.setAttribute('aria-pressed', section.fill);
   cutAxis.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === section.axis));
@@ -1009,14 +1126,14 @@ function updateToolbar() {
 }
 
 // ---------- 11. Labels beside the model, with leader lines ----------
-// Like the callouts on a drawing: up to MAX_LABELS names stand in two
-// columns, left and right of the model, each joined to a dot on its part by
-// a thin leader line. The dots are worked out when the camera stops moving;
-// while it moves, the dots follow the model and the leaders follow the dots.
-const MAX_LABELS = 8;
-// Room the camera leaves free beside the model for the names, in pixels.
-const labelRoom = width => labelsOn ? Math.min(2 * 170, width * 0.45) : 0;
+// Like the callouts on a drawing: every part that can be seen gets its name,
+// in two columns left and right of the model, joined to a dot on the part by
+// a thin leader line. On a phone there is no room for names: the parts get
+// numbers, and the names are listed under the model. The dots are worked out
+// when the camera stops moving; while it moves, they follow the model.
+const labelRoom = width => labelsOn && isPhone() ? 2 * 60 : labelsOn ? Math.min(2 * 170, width * 0.45) : 0;
 const labelsEl = document.getElementById('labels');
+const labelKeyEl = document.getElementById('label-key'); // phone: the numbered list
 let anchors = [];          // [{ key, point: Vector3, el }]
 let labelTimer = null;
 function scheduleLabels() { clearTimeout(labelTimer); labelTimer = setTimeout(placeLabels, 150); }
@@ -1032,7 +1149,37 @@ controls.addEventListener('end', scheduleLabels);
 function labelKeys() {
   if (!cur || !labelsOn) return [];
   const sel = preview ?? selectedKeys();
-  return [...(sel ?? Object.keys(cur.parts))].slice(0, MAX_LABELS);
+  return Object.keys(cur.parts).filter(k => !isOff(k) && (!sel || sel.has(k)));
+}
+
+// Where on the screen can each part be seen? The outline picture (js/ink.js)
+// knows which object is at every pixel. For each part: the seen spot nearest
+// to the middle of everything seen of it, away from its edges if possible.
+const SPOT_STEP = 3;   // look at every 3rd pixel
+const MIN_SPOTS = 4;   // a part showing less than this is too small to point at
+function seenSpots(keys) {
+  const { w, h, idAt } = ink.readIds();
+  const partOf = new Map();
+  for (const k of keys) for (const el of cur.parts[k].elements) partOf.set(el.id, k);
+  const spots = new Map();
+  for (let y = SPOT_STEP; y < h - SPOT_STEP; y += SPOT_STEP) {
+    for (let x = SPOT_STEP; x < w - SPOT_STEP; x += SPOT_STEP) {
+      const key = partOf.get(idAt(x, y));
+      if (key === undefined) continue;
+      const inside = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => partOf.get(idAt(x + a * SPOT_STEP, y + b * SPOT_STEP)) === key);
+      if (!spots.has(key)) spots.set(key, []);
+      spots.get(key).push([x / w * innerWidth, (1 - y / h) * innerHeight, inside]);
+    }
+  }
+  const { L, R, T, B } = freeArea();
+  for (const [key, all] of spots) {
+    const list = all.filter(([x, y]) => x > L + 4 && x < R - 4 && y > T + 4 && y < B - 4);
+    if (list.length < MIN_SPOTS) { spots.delete(key); continue; }
+    const mx = list.reduce((n, s) => n + s[0], 0) / list.length, my = list.reduce((n, s) => n + s[1], 0) / list.length;
+    const far = ([x, y, inside]) => Math.hypot(x - mx, y - my) + (inside ? 0 : 1e4);
+    spots.set(key, list.sort((a, b) => far(a) - far(b)).slice(0, 5));
+  }
+  return spots;
 }
 
 function placeLabels() {
@@ -1041,36 +1188,50 @@ function placeLabels() {
   anchors = [];
   leaders = null;
   const keys = labelKeys();
-  if (!keys.length) return;
+  const phone = isPhone();
+  labelKeyEl.hidden = !phone || !keys.length || doodle.on;
+  if (!keys.length) { labelKeyEl.replaceChildren(); invalidate(); return; }
+  updateFrustum();
   camera.updateMatrixWorld();
-  const visible = new Set(keys);
-  const sel = preview ?? selectedKeys();
-  const targets = Object.entries(cur.parts).filter(([k]) => !sel || sel.has(k));
-  const { L, R } = freeArea();
-  const ndc = new THREE.Vector3();
+  draw(); // so the outline picture shows the model as it stands now
+  const spots = seenSpots(keys);
+  const rows = [];
   for (const key of keys) {
-    const p = cur.parts[key];
-    // Try a few surfaces of the part; keep the first point that is on screen
-    // and not hidden behind another part.
-    let point = null;
-    for (let i = 0; i < p.anchors.length && !point; i++) {
-      ndc.copy(p.anchors[i]).project(camera);
-      const sx = (ndc.x + 1) / 2 * innerWidth, sy = (1 - ndc.y) / 2 * innerHeight;
-      if (sx < L + 20 || sx > R - 60 || sy < 20 || sy > innerHeight - 90) continue;
-      raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
-      const hit = pickElement(raycaster.ray, targets, { accept: section.keeps });
-      if (hit?.key === key) point = hit.point;
+    // The point of the model behind that spot.
+    let point = null, move = null;
+    for (const [x, y] of spots.get(key) ?? []) {
+      raycaster.setFromCamera(mouse.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera);
+      const hit = pickElement(raycaster.ray, [[key, cur.parts[key]]], { accept: section.keeps });
+      point = hit?.point; move = hit?.element.move;
+      if (point) break;
     }
     if (!point) continue;
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'label';
-    el.textContent = labelOf(key);
-    el.onclick = () => { peekArticle(); location.hash = partHash(key); };
-    el.onmouseenter = () => { hovered = key; paint(); };
-    el.onmouseleave = () => { hovered = null; paint(); };
+    const make = text => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = text;
+      b.onclick = () => (location.hash = partHash(key));
+      if (canHover) {
+        b.onmouseenter = () => { hovered = key; paint(); };
+        b.onmouseleave = () => { hovered = null; paint(); };
+      }
+      return b;
+    };
+    const n = anchors.length + 1;
+    const el = make(phone ? n : esc(labelOf(key)));
+    el.className = phone ? 'label num' : 'label';
     labelsEl.appendChild(el);
-    anchors.push({ key, point, el });
+    if (phone) {
+      el.setAttribute('aria-label', labelOf(key));
+      rows.push(make(`<b>${n}</b><span>${esc(labelOf(key))}</span>`));
+    }
+    anchors.push({ key, point, move, at: cur.explode, el, row: rows.at(-1) });
+  }
+  // The list takes room under the model: if its height changes, fit the model again.
+  const before = labelKeyEl.offsetHeight;
+  labelKeyEl.replaceChildren(...rows);
+  if (phone && Math.abs(labelKeyEl.offsetHeight - before) > 2) {
+    if (!document.body.classList.contains('panel-open')) frame(currentBox());
   }
   if (!anchors.length) return;
   // The leader lines and dots are drawn on one SVG under the names.
@@ -1094,56 +1255,72 @@ function placeLabels() {
 // Names of hovered and selected parts turn blue, with their leaders and dots.
 function markLabels() {
   const sel = selectedKeys();
-  for (const a of anchors) for (const e of [a.el, a.line, a.dot]) e?.classList.toggle('hot', a.key === hovered || !!sel?.has(a.key));
+  for (const a of anchors) for (const e of [a.el, a.line, a.dot, a.row]) e?.classList.toggle('hot', a.key === hovered || !!sel?.has(a.key));
 }
 
 // Every frame: dots on the model, names in a column beside it, leaders between.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let leaders = null;
-const ROW = 24;         // pixels between two names in a column
-const GAP = 28;         // pixels between the model and the names
+const rowH = () => isPhone() ? 30 : 24; // pixels between two names in a column
+const gap = () => isPhone() ? 6 : 28;   // pixels between the model and the names
 const SHOULDER = 12;    // the short level stroke of a leader, next to its name
 function moveLabels() {
   if (!anchors.length) return;
+  const ROW = rowH(), GAP = gap(), EDGE = isPhone() ? 6 : 14;
   const v = new THREE.Vector3();
   // Where the model (or the isolated parts) is on screen.
   const sel = preview ?? selectedKeys();
   const box = new THREE.Box3();
-  for (const [k, p] of Object.entries(cur.parts)) if (!sel || sel.has(k)) box.union(p.box);
+  for (const [k, p] of Object.entries(cur.parts)) if (!isOff(k) && (!sel || sel.has(k))) box.union(p.box);
   let minX = Infinity, maxX = -Infinity;
   for (let i = 0; i < 8; i++) {
     v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
     const x = (v.x + 1) / 2 * innerWidth;
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
   }
-  // Keep clear of the view cube and scale ladder (right side; left in Hebrew).
-  const fa = freeArea(), room = innerWidth > 800 ? 110 : 0, L = fa.L + (rtl ? room : 0), R = fa.R - (rtl ? 0 : room);
+  const fa = freeArea(), phone = isPhone(), { R } = fa, L = fa.L + (phone ? 28 : 0); // phone: clear of the menu handle
   const items = anchors.map(a => {
-    v.copy(a.point).project(camera);
+    v.copy(a.point);
+    if (a.move) v.addScaledVector(a.move, cur.explode - a.at); // the part has moved since
+    v.project(camera);
     return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
   });
   const mid = (minX + maxX) / 2;
   const widest = side => Math.max(0, ...items.filter(it => it.side === side).map(it => it.a.w));
   items.forEach(it => (it.side = it.x < mid ? 'left' : 'right'));
   // No room on one side (the model reaches the list, say)? All names go to the other.
-  const fits = side => side === 'left' ? minX - GAP - SHOULDER - widest('left') >= L + 14
-    : maxX + GAP + SHOULDER + widest('right') <= R - 14;
+  // (On a phone the numbers always stand at both edges of the screen.)
+  const fits = side => phone || (side === 'left' ? minX - GAP - SHOULDER - widest('left') >= L + EDGE
+    : maxX + GAP + SHOULDER + widest('right') <= R - EDGE);
   for (const [side, other] of [['left', 'right'], ['right', 'left']]) {
     if (fits(side)) continue;
     const moved = items.filter(it => it.side === side);
     moved.forEach(it => (it.side = other));
     if (!fits(other)) moved.forEach(it => (it.side = side)); // no room there either: leave them
   }
+  // Far more names on one side? Hand over the ones nearest to the other side.
+  for (const [full, other] of [['left', 'right'], ['right', 'left']]) {
+    const mine = items.filter(it => it.side === full).sort((p, q) => full === 'left' ? q.x - p.x : p.x - q.x);
+    const more = mine.length - (items.length - mine.length);
+    if (more <= 4) continue;
+    const moved = mine.slice(0, more >> 1);
+    moved.forEach(it => (it.side = other));
+    if (!fits(other)) moved.forEach(it => (it.side = full));
+  }
   // Column edges: just outside the model, but never off the free area.
-  const leftEdge = Math.max(L + 14 + widest('left') + SHOULDER, Math.min(minX - GAP, mid - 40));
-  const rightEdge = Math.min(R - 14 - widest('right') - SHOULDER, Math.max(maxX + GAP, mid + 40));
-  const top = 70, bottom = innerHeight - 90;
+  const leftEdge = Math.max(L + EDGE + widest('left') + SHOULDER, Math.min(minX - GAP, mid - 40));
+  const rightEdge = Math.min(R - EDGE - widest('right') - SHOULDER, Math.max(maxX + GAP, mid + 40));
+  // Names stay below what stands in the top corners: the view cube (with the
+  // scale ladder on a large screen) and the aluminium / stone switch.
+  const underCube = phone ? 124 : 330, underSwitch = phone ? 80 : 70;
+  const topOf = side => (side === 'right') !== rtl ? underCube : underSwitch;
+  const bottom = phone ? fa.B - 20 : innerHeight - 90;
   for (const side of ['left', 'right']) {
     const col = items.filter(it => it.side === side).sort((p, q) => p.y - q.y);
     // Each name level with its dot, pushed apart so none overlap,
     // then the whole column lifted back if it ran off the bottom.
     let y = -Infinity;
-    for (const it of col) { it.ly = Math.max(it.y, y + ROW, top); y = it.ly; }
+    for (const it of col) { it.ly = Math.max(it.y, y + ROW, topOf(side)); y = it.ly; }
     for (let i = col.length - 1; i >= 0; i--) col[i].ly = Math.min(col[i].ly, i < col.length - 1 ? col[i + 1].ly - ROW : bottom);
     for (const it of col) {
       const edge = side === 'left' ? leftEdge : rightEdge;
@@ -1184,7 +1361,8 @@ articleEl.addEventListener('mouseout', e => {
 // ---------- 13. Welcome card (first visit only) ----------
 const welcome = document.getElementById('welcome');
 welcome.querySelector('.tips').innerHTML = [
-  ['rotate', 'tipRotate'], ['zoom', 'tipZoom'], ['pointer', 'tipClick'], ['layers', 'tipGroup'], ['cube', 'tipCube'],
+  ['rotate', 'tipRotate'], ['zoom', canHover ? 'tipZoom' : 'tipZoomTouch'], ['pointer', canHover ? 'tipClick' : 'tipClickTouch'],
+  ['layers', canHover ? 'tipGroup' : 'tipGroupTouch'], ['cube', 'tipCube'],
 ].map(([i, k]) => `<li>${icon(i)}<span>${tr(k)}</span></li>`).join('');
 function closeWelcome() { welcome.hidden = true; store.set('welcomed', true); }
 document.getElementById('welcome-ok').onclick = closeWelcome;
@@ -1225,7 +1403,9 @@ function updateFrustum(fa = freeArea()) {
   camera.top = h / 2; camera.bottom = -h / 2;
   // Centre the model in the free part of the screen (between the list and the
   // article). Uses the panel's live position, so it follows its slide animation.
-  const { L, R } = fa;
+  const { L, R, T, B } = fa;
+  const lift = (T + B) / 2 - h / 2;
+  camera.top += lift / camera.zoom; camera.bottom += lift / camera.zoom;
   const shift = w / 2 - (L + R) / 2;
   // (Three.js divides the frustum width by zoom but not its centre, hence / zoom.)
   camera.left += shift / camera.zoom; camera.right += shift / camera.zoom;
@@ -1260,7 +1440,7 @@ for (const ev of ['transitionend', 'transitioncancel']) addEventListener(ev, e =
 const sliding = () => performance.now() < slideUntil;
 // On a phone, an open article covers the model: no need to draw it at all.
 const coveredByArticle = () => isPhone() && document.body.classList.contains('panel-open') &&
-  !document.body.classList.contains('art-tucked') && !document.body.classList.contains('dragging') && !sliding();
+  document.body.classList.contains('art-full') && !document.body.classList.contains('dragging') && !sliding();
 
 let orbiting = false, glideUntil = 0;
 controls.addEventListener('start', () => {
