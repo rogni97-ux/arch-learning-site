@@ -193,6 +193,8 @@ body { --row1: 52px; --row: 52px; --up: 0px; --cut: 0px; }
    the names readable where they cross the drawing. */
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #labels .leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#labels .scope { fill: none; stroke: #111; stroke-width: 1.5; } /* zoomed in: the corners of the area whose parts are named */
+#labels.zoomed .label:not(.num) { background: #fff; padding: 0 6px; } /* the names stand on the model then */
 #labels polyline { fill: none; stroke: #111; stroke-width: 1; stroke-linejoin: round; transition: stroke var(--smooth); }
 #labels circle { fill: #111; stroke: #fff; stroke-width: 1.5; paint-order: stroke; transition: fill var(--smooth); }
 .label { position: absolute; left: 0; top: 0; pointer-events: auto; height: 22px; padding: 0 2px;

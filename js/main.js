@@ -344,7 +344,7 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
   // The camera always stays well outside the model (distance based on the
   // whole model), so nothing gets cut off when zoomed in on a small part.
   const dist = sizeOf(cur.box) * 2;
-  fitted = zoom;
+  fit = { zoom, box, margin, target: center };
   const to = { target: center, dir, dist, zoom };
   if (!animate || reduceMotion()) { anim = null; applyCam(to); return scheduleLabels(); }
   const from = { target: controls.target.clone(), dir: currentDir(), dist: camera.position.distanceTo(controls.target), zoom: camera.zoom };
@@ -353,9 +353,21 @@ function frame(box, animate = true, margin = 1.1, dir = null) {
 }
 // The legend or a bar came or went: fit the model to the room that is left,
 // unless the reader has zoomed to something themselves.
-let fitted = 0; // the zoom of the last fit
+let fit = null; // the last fit: { zoom, box, margin, target }
+// Is the view still as the site fitted it (turning the model does not count)?
+const atFit = () => !fit || !!anim || (Math.abs(camera.zoom / fit.zoom - 1) < 0.02 && controls.target.distanceTo(fit.target) * camera.zoom < 6);
 function refit() {
-  if (anim || Math.abs(camera.zoom / fitted - 1) < 0.02) frame(currentBox());
+  if (atFit()) frame(fit?.box ?? currentBox(), true, fit?.margin);
+}
+// The room above the bars changed while the reader is zoomed in: move the
+// camera along, so the model stays where it is on the screen.
+function holdStill(before) {
+  const px = (freeArea().B - before) / 2;
+  if (!px) return;
+  const by = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(-px / camera.zoom);
+  controls.target.add(by);
+  camera.position.add(by);
+  invalidate();
 }
 // How wide and high a box looks from a direction, in units of the model.
 function seenSize(box, dir) {
@@ -1040,7 +1052,7 @@ colourBtn.onclick = () => { colourMode = !colourMode; store.set('colourMode', co
 const labelsBtn = document.getElementById('labels-toggle');
 labelsBtn.onclick = () => {
   labelsOn = !labelsOn; store.set('labels', labelsOn); updateToolbar(); scheduleLabels();
-  frame(selectedKeys() ? boxOf([...selectedKeys()]) : cur.box); // make (or give back) room for the names
+  refit(); // make (or give back) room for the names
 };
 
 // Draw mode: sketch over the dimmed model and save a picture. See js/doodle.js.
@@ -1056,11 +1068,12 @@ const explodeBar = document.getElementById('explode-bar');
 const explodePos = document.getElementById('explode-pos');
 explodeBtn.innerHTML = `${icon('explode')}<span>${tr('explode')}</span>`;
 let explodeMove = 0; // number of the latest move, so a new one stops the one before
-function setApart(k) {
+function setApart(k, fitView = true) {
   apart = k;
   applyExplode(cur, k);
   showApart();
   section.refresh();
+  if (!fitView) return scheduleLabels(); // zoomed in on something: stay there
   if (selected) frame(cur.parts[selected].box, false, 1.1, currentDir());
   else frame(currentBox(), false, 1.1, currentDir());
 }
@@ -1068,7 +1081,7 @@ function showApart() {
   explodePos.value = Math.round(apart * 100);
   explodePos.nextElementSibling.textContent = `${Math.round(apart * 100)}%`;
 }
-explodePos.oninput = () => { explodeMove++; setApart(explodePos.value / 100); };
+explodePos.oninput = () => { explodeMove++; setApart(explodePos.value / 100, atFit()); };
 explodeBtn.onclick = async () => {
   const me = ++explodeMove, from = apart, to = explodeOpen ? 0 : 1, model = cur;
   explodeOpen = !explodeOpen;
@@ -1203,7 +1216,7 @@ function seenSpots(keys) {
       spots.get(key).push([x / w * innerWidth, (1 - y / h) * innerHeight, inside]);
     }
   }
-  const { L, R, T, B } = freeArea();
+  const { L, R, T, B } = labelScope();
   for (const [key, all] of spots) {
     const list = all.filter(([x, y]) => x > L + 4 && x < R - 4 && y > T + 4 && y < B - 4);
     if (list.length < MIN_SPOTS) { spots.delete(key); continue; }
@@ -1214,6 +1227,15 @@ function seenSpots(keys) {
   return spots;
 }
 
+// The part of the screen whose parts get a name. Zoomed in, that is only the
+// middle, between the two columns of names: what the reader is looking at.
+function labelScope() {
+  const { L, R, T, B } = freeArea();
+  if (atFit()) return { L, R, T, B, zoomed: false };
+  const side = isPhone() ? 64 : Math.min(170, (R - L) * 0.2);
+  return { L: L + side, R: R - side, T: T + (isPhone() ? 112 : 70), B: isPhone() ? B - 16 : Math.min(B - 16, innerHeight - 80), zoomed: true };
+}
+
 function placeLabels() {
   if (anim) return scheduleLabels(); // wait until the camera has arrived
   labelsEl.innerHTML = '';
@@ -1221,8 +1243,9 @@ function placeLabels() {
   leaders = null;
   const keys = labelKeys();
   const phone = isPhone();
+  const fitted = atFit(), roomBefore = freeArea().B;
   labelKeyEl.hidden = !phone || !keys.length || doodle.on;
-  if (!keys.length) { labelKeyEl.replaceChildren(); invalidate(); return; }
+  if (!keys.length) { labelKeyEl.replaceChildren(); if (!fitted) holdStill(roomBefore); invalidate(); return; }
   updateFrustum();
   camera.updateMatrixWorld();
   draw(); // so the outline picture shows the model as it stands now
@@ -1259,17 +1282,26 @@ function placeLabels() {
     }
     anchors.push({ key, point, move, at: cur.explode, el, row: rows.at(-1) });
   }
-  // The list takes room under the model: if its height changes, fit the model again.
+  // The list takes room under the model: if its height changes, fit the model
+  // again, but never undo the reader's own zoom.
   const before = labelKeyEl.offsetHeight;
   labelKeyEl.replaceChildren(...rows);
-  if (phone && Math.abs(labelKeyEl.offsetHeight - before) > 2) {
-    if (!document.body.classList.contains('panel-open')) frame(currentBox());
-  }
-  if (!anchors.length) return;
+  if (!fitted) holdStill(roomBefore);
+  else if (phone && Math.abs(labelKeyEl.offsetHeight - before) > 2 && !document.body.classList.contains('panel-open')) refit();
+  if (!anchors.length && fitted) return;
   // The leader lines and dots are drawn on one SVG under the names.
   leaders = document.createElementNS(SVG_NS, 'svg');
   leaders.setAttribute('class', 'leaders');
   labelsEl.prepend(leaders);
+  // Zoomed in: small corners show which area the names belong to.
+  const area = labelScope();
+  labelsEl.classList.toggle('zoomed', area.zoomed);
+  if (area.zoomed) {
+    const { L, R, T, B } = area, c = 14, corners = document.createElementNS(SVG_NS, 'path');
+    corners.setAttribute('class', 'scope');
+    corners.setAttribute('d', `M${L},${T + c}V${T}H${L + c} M${R - c},${T}H${R}V${T + c} M${R},${B - c}V${B}H${R - c} M${L + c},${B}H${L}V${B - c}`);
+    leaders.append(corners);
+  }
   for (const a of anchors) {
     a.line = document.createElementNS(SVG_NS, 'polyline');
     a.dot = document.createElementNS(SVG_NS, 'circle');
@@ -1317,7 +1349,7 @@ function moveLabels() {
     v.project(camera);
     return { a, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
   });
-  const mid = (minX + maxX) / 2;
+  const mid = (Math.max(minX, fa.L) + Math.min(maxX, R)) / 2; // of what is on screen
   const widest = side => Math.max(0, ...items.filter(it => it.side === side).map(it => it.a.w));
   items.forEach(it => (it.side = it.x < mid ? 'left' : 'right'));
   // No room on one side (the model reaches the list, say)? All names go to the other.
