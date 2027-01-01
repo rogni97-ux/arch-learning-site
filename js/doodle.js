@@ -14,7 +14,7 @@ import { t } from './i18n.js';
 import { download } from './lesson-store.js';
 
 // Black, grey and the site's selection blue: each one shows on the white model and the grey around it.
-const PEN_COLOURS = [['black', '#111111'], ['grey', '#7a7a7a'], ['blue', '#10069f']];
+const PEN_COLOURS = [['black', '#111111'], ['grey', '#7a7a7a'], ['blue', '#2438e0']];
 const PEN_WIDTH = 2;            // in screen pixels
 
 /**

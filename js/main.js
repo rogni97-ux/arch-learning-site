@@ -496,6 +496,12 @@ function pickAt({ clientX, clientY }) {
 }
 
 const WHITE = new THREE.Color(0xffffff);
+// With Colours on, the picked part keeps its own colour and the rest fades.
+const REST_OPACITY = 0.3; // one object clicked: how visible the rest of its layer stays
+// Lines around a picked part: a darker shade of its colour, so that thin parts
+// such as pipes don't disappear under black lines.
+const lineShade = new THREE.Color();
+const shadeOf = key => { const c = partColor(key); return c === null ? COLORS.edges : lineShade.setHex(c).multiplyScalar(0.7).getHex(); };
 // Re-colour every mesh based on the current hover / selection / view mode.
 function paint() {
   invalidate(); // colours changed: draw a new frame
@@ -512,23 +518,29 @@ function paint() {
     for (const m of [p.mesh, p.lines]) {
       setFocusRange(m, focusEl);
       m.material.forEach((mat, i) => {   // [0] the layer, [1] the clicked element
-        // Selected parts are solid deep blue. One object clicked: only that
-        // object (the whole polysurface) turns blue, the rest of its layer stays white.
-        const blue = strong && (!focusEl || i === 1);
+        // Selected parts are solid blue. One object clicked: only that object
+        // (the whole polysurface) turns blue, the rest of its layer stays white.
+        // With Colours on nothing turns blue: everything except the picked part fades.
+        const picked = strong && (!focusEl || i === 1);
+        const blue = picked && !colourMode;
+        const rest = colourMode && strong && !picked;
+        const faint = !!(ghost || rest);
         // Lines: white on a blue object, so its inner edges keep their contrast
         // (its outline comes from js/ink.js); grey while the section cut is on.
-        if (m.isLine) mat.color.setHex(blue ? COLORS.onSelected : section.on ? COLORS.faded : COLORS.edges);
+        if (m.isLine) mat.color.setHex(blue ? COLORS.onSelected : section.on ? COLORS.faded : colourMode && strong ? shadeOf(key) : COLORS.edges);
         else {
-          const base = colourMode ? partColor(key) ?? COLORS.model : COLORS.model;
-          mat.color.setHex(blue ? COLORS.selected : isHover ? COLORS.hover : base);
+          const base = colourMode && !ghost ? partColor(key) ?? COLORS.model : COLORS.model;
+          mat.color.setHex(blue ? COLORS.selected : isHover && !colourMode ? COLORS.hover : base);
           // Paler behind a cut, so the cut itself stands out.
-          if (colourMode && section.on && !blue && !isHover) mat.color.lerp(WHITE, 0.6);
+          if (colourMode && section.on && !strong && !isHover) mat.color.lerp(WHITE, 0.6);
+          // Part under the mouse: the others turn paler.
+          if (colourMode && hovered && !visible && !isHover) mat.color.lerp(WHITE, 0.65);
         }
         // Switching transparency needs a shader rebuild, so flag it only on change.
-        if (mat.transparent !== !!ghost) mat.needsUpdate = true;
-        mat.transparent = !!ghost;
-        mat.opacity = ghost ? ghostOpacity : 1;
-        mat.depthWrite = !ghost;
+        if (mat.transparent !== faint) mat.needsUpdate = true;
+        mat.transparent = faint;
+        mat.opacity = ghost ? ghostOpacity : rest ? REST_OPACITY : 1;
+        mat.depthWrite = !faint;
       });
     }
   }
@@ -538,7 +550,8 @@ function paint() {
     a.classList.toggle('active', !!group && a.dataset.tax === group.tax && a.dataset.term === group.term));
   // The section cut fills and outlines only the parts that are not ghosted.
   section.setVisibleParts(k => !isOff(k) && (!visible || visible.has(k)));
-  ink.color = section.on ? COLORS.faded : COLORS.edges; // with a cut, only the cut stays black
+  // With a cut, only the cut stays black.
+  ink.color = section.on ? COLORS.faded : colourMode && selected && !preview ? shadeOf(selected) : COLORS.edges;
   markLabels();
   refreshLabels();
 }

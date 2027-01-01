@@ -24,7 +24,8 @@
   --soft: #f0f0f0;         /* table heads, quotes */
   --tint: rgba(0, 0, 0, .06);        /* hover */
   --tint-strong: rgba(0, 0, 0, .12);  /* switched on */
-  --select: #10069f;       /* the one colour: what is selected */
+  --select: #2438e0;       /* the one colour: what is selected (js/model-kit.js has the same blue) */
+  --select-tint: #e4e7fd;  /* the chosen row of a list or menu, with --select for its text */
   --view-bg: #d4d4d4;      /* grey behind the 3D models (js/model-kit.js reads it too) */
   --font-ui: "Assistant", "Heebo", system-ui, sans-serif;   /* text and controls */
   --font-head: "Heebo", "Assistant", system-ui, sans-serif; /* titles and labels on the model */
